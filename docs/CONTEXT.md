@@ -1,0 +1,205 @@
+# Drum Bun: contextul proiectului (pentru backend)
+
+> Numele aplicației: **Drum Bun** (repository `drum-bun`). Prima versiune rulează pentru Craiova.
+
+> **Document viu.** Se actualizează la fiecare schimbare care atinge backend-ul: contract API,
+> reguli de business, model de date, autentificare. Ultima actualizare: **2026-11-24**
+> (confirmări „Am văzut-o și eu”, căutare de gropi apropiate).
+>
+> Sursa de adevăr pentru tipuri rămâne `frontend/src/api/types.ts`; mock-ul din
+> `frontend/src/api/mock/` arată exact comportamentul așteptat de la server.
+
+---
+
+## 1. Ce este proiectul
+
+Lucrare de licență (Automatică și Calculatoare, Craiova): **platformă de detecție și raportare automată
+a gropilor din asfalt**. Cetățeanul (logat) pune un pin pe hartă, încarcă o poză și o descriere;
+serverul trimite poza la un detector YOLO și, după scor, aprobă raportul, îl respinge sau îl trimite la
+un moderator. Rapoartele apar pe hartă, colorate după status. Alți cetățeni pot **confirma** o groapă
+(„Am văzut-o și eu”), ceea ce îi crește **impactul**.
+
+Platforma e demonstrativă, neoficială (nu e o sesizare către primărie).
+
+## 2. Arhitectura (monorepo)
+
+| Folder | Tehnologie | Stare |
+|---|---|---|
+| `frontend/` | React 19 + TypeScript + Vite, Tailwind 4, Motion, MapLibre (react-map-gl), TanStack Query | **gata**, rulează pe mock |
+| `backend/` | ASP.NET Core Web API (.NET), ASP.NET Core Identity, PostgreSQL + PostGIS | de făcut |
+| `ml-service/` | Python + FastAPI + YOLO | de făcut (există `gropi_colab.ipynb`, set de test în `gropi_test/`) |
+
+Fluxul: browser → backend (cookie de sesiune) → PostgreSQL/PostGIS; backend → ml-service (poza) → scor.
+
+În dezvoltare, Vite face proxy pentru `/api` către `BACKEND_URL` (implicit `http://localhost:5000`),
+deci frontend-ul și API-ul par același domeniu (cookie fără CORS). Frontend-ul trece de pe mock pe
+backend real cu `VITE_USE_MOCK=false`.
+
+## 3. Autentificare și autorizare
+
+- **ASP.NET Core Identity, cookie HttpOnly** (nu JWT în JavaScript). Recomandarea Microsoft pentru SPA.
+  Cookie `SameSite=Lax`, `Secure` în producție.
+- **Totul cere login**, inclusiv citirea hărții: `[Authorize]` pe toate endpoint-urile `/api/reports*`.
+  Frontend-ul afișează doar fereastra de logare până la autentificare.
+- **Utilizator** = `IdentityUser` extins cu `FirstName`, `LastName`, `City` (doar localitatea: GDPR).
+- **Parolă:** minimum 8 caractere, cu literă mare, literă mică, cifră și simbol (`RequiredLength = 8`,
+  `RequireUppercase`, `RequireLowercase`, `RequireDigit`, `RequireNonAlphanumeric`).
+- **Google:** login extern prin Identity; după primul login, `firstName/lastName` pot veni de la Google,
+  dar `city` e `null`, iar frontend-ul cere completarea profilului. Conturile Google nu au parolă
+  (`hasPassword = false`).
+- **Roluri:** `Moderator` (panoul de moderator e în afara scopului deocamdată, dar datele sunt pregătite).
+
+## 4. Statusuri și decizia automată
+
+```
+in_verificare → verificat → in_reparatie → reparat
+        └──────→ respins
+```
+
+- Fiecare schimbare de status se salvează cu data (`statusHistory`).
+- La `POST /api/reports`, serverul cere scorul de la ml-service și decide:
+  - `confidence ≥ 0.75` → **`verificat`** (aprobat automat);
+  - `0.40 ≤ confidence < 0.75` → **`in_verificare`** (merge la moderator);
+  - `confidence < 0.40` → **`respins`**.
+  Pragurile sunt cele din mock (`APPROVE_AT`, `REJECT_BELOW`); se pot muta în configurare.
+- Rapoartele `respins` nu apar pe hartă (doar în „Rapoartele mele”).
+
+## 5. Contractul API
+
+Toate răspunsurile sunt JSON, cu chei camelCase. Erorile de validare urmează `ValidationProblem`:
+`{ "errors": { "CodEroare": ["mesaj"] } }`. Frontend-ul traduce **codurile** în română, deci contează
+numele codurilor, nu textul.
+
+### Tipuri
+
+```ts
+type ReportStatus = "in_verificare" | "verificat" | "in_reparatie" | "reparat" | "respins";
+
+interface Report {
+  id: string;
+  lat: number;
+  lng: number;
+  description: string | null;   // max 500 caractere
+  photoUrl: string;
+  status: ReportStatus;
+  confidence: number | null;    // scorul detectorului, 0..1
+  createdAt: string;            // ISO 8601
+  statusHistory: { status: ReportStatus; at: string }[];
+  confirmations: number;        // câți utilizatori (în afară de autor) au confirmat
+  confirmedByMe: boolean;       // calculat pentru utilizatorul care face cererea
+  isMine: boolean;              // calculat pentru utilizatorul care face cererea
+}
+
+interface ConfirmationState { confirmations: number; confirmedByMe: boolean; }
+
+interface User {
+  id: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  city: string | null;
+  hasPassword: boolean;         // false = cont doar prin Google
+}
+```
+
+Autorul unui raport (`AuthorId`) **nu** se trimite niciodată; frontend-ul primește doar `isMine`.
+
+### Rapoarte (toate cer login)
+
+| Metodă | Ruta | Răspuns / note |
+|---|---|---|
+| GET | `/api/reports?bbox=minLng,minLat,maxLng,maxLat` | GeoJSON `FeatureCollection<Point>`; `properties` = `Report` fără `lat`/`lng` |
+| GET | `/api/reports/{id}` | `Report` (404 dacă nu există) |
+| POST | `/api/reports` | multipart: `photo` (JPEG ≤ 1600 px, fără EXIF), `lat`, `lng`, `description?` → `Report`; statusul spune rezultatul |
+| GET | `/api/reports/mine` | `Report[]` ale utilizatorului, cele mai noi primele, **inclusiv respinse** |
+| GET | `/api/reports/nearby?lat=&lng=&radius=30` | `Report[]` la cel mult `radius` metri, **cele mai apropiate primele**, fără cele respinse |
+| POST | `/api/reports/{id}/confirm` | `ConfirmationState`; 403 `OwnReport`, 409 `StatusNotConfirmable`, 404 |
+| DELETE | `/api/reports/{id}/confirm` | `ConfirmationState` (idempotent) |
+
+### Cont
+
+| Metodă | Ruta | Corp | Răspuns |
+|---|---|---|---|
+| GET | `/api/auth/me` | – | `User`, sau **401** dacă nu e logat (frontend-ul tratează 401 ca „nelogat”) |
+| POST | `/api/auth/register` | `{ email, password, firstName, lastName, city }` | `User` + cookie; 400 cu `DuplicateEmail`, `PasswordTooShort`, `PasswordRequiresUpper`, `PasswordRequiresLower`, `PasswordRequiresDigit`, `PasswordRequiresNonAlphanumeric`, `InvalidEmail` |
+| POST | `/api/auth/login` | `{ email, password }` | `User` + cookie; **401** la date greșite; 429 la prea multe încercări |
+| POST | `/api/auth/logout` | – | 204 |
+| PUT | `/api/auth/me` | `{ firstName, lastName, city }` | `User` |
+| POST | `/api/auth/password` | `{ currentPassword, newPassword }` | 204; 400 `PasswordMismatch` (parola actuală greșită) + codurile de parolă |
+| GET | `/api/auth/google?returnUrl=...` | – | redirect la Google și înapoi la `returnUrl`, logat |
+
+## 6. Reguli de business
+
+**Confirmări („Am văzut-o și eu”)** — adăugate 2026-11-24
+- O singură confirmare per (utilizator, raport): garantată de cheia primară a tabelului.
+- Autorul nu își poate confirma raportul → 403 `OwnReport`.
+- Se pot confirma doar statusurile `in_verificare`, `verificat`, `in_reparatie` → altfel 409 `StatusNotConfirmable`.
+- Confirmarea se poate retrage (`DELETE`).
+- `confirmations` = impactul; moderatorul își va sorta lista după el.
+- Nu cerem ca utilizatorul să fie fizic lângă groapă (decizie conștientă; se poate adăuga ulterior).
+
+**Gropi duplicate**
+- La raportare, după ce utilizatorul pune pinul, frontend-ul cere `/nearby` cu raza de **30 m**.
+  Dacă există o groapă, îi propune „E aceeași? Da, o confirm” în loc de un raport nou.
+- Serverul ar putea respinge sau grupa și el rapoartele duplicate; deocamdată decizia e a utilizatorului.
+
+**Poze**
+- Frontend-ul trimite JPEG redimensionat la latura mare de 1600 px, fără metadate EXIF.
+- HEIC nu e acceptat de frontend. Serverul ar trebui să valideze tipul și dimensiunea (ex. max. 5 MB).
+
+**Geocodare inversă (numele străzii)**
+- Acum frontend-ul cheamă direct **Nominatim** (OpenStreetMap), cu debounce 0,6 s și coordonate rotunjite la ~11 m.
+- **De făcut în backend:** un endpoint proxy cu cache (ex. `GET /api/geocode/reverse?lat=&lng=`),
+  ca să respectăm limita Nominatim (1 cerere/s) și să nu expunem coordonatele utilizatorilor
+  direct unui serviciu extern. Frontend-ul se mută pe el din `VITE_GEOCODER_URL`.
+
+## 7. Model de date propus (PostgreSQL + PostGIS)
+
+```
+AspNetUsers            (Identity) + FirstName, LastName, City
+
+Reports
+  Id               uuid PK
+  AuthorId         FK → AspNetUsers
+  Location         geography(Point, 4326)   -- index GiST
+  Description      varchar(500) null
+  PhotoPath        text
+  Status           varchar / enum
+  Confidence       real null
+  CreatedAt        timestamptz
+
+ReportStatusHistory
+  ReportId FK, Status, At                   -- sursa pentru statusHistory
+
+ReportConfirmations
+  ReportId FK, UserId FK, CreatedAt
+  PRIMARY KEY (ReportId, UserId)            -- o singură confirmare de persoană
+```
+
+Interogări PostGIS utile:
+- harta: `Location && ST_MakeEnvelope(minLng, minLat, maxLng, maxLat, 4326)`;
+- duplicate: `ST_DWithin(Location, ST_MakePoint(lng, lat)::geography, 30)` `ORDER BY ST_Distance(...)`.
+
+`confirmations` se poate calcula cu `COUNT` sau ține denormalizat în `Reports` (actualizat în aceeași tranzacție).
+
+## 8. Jurnalul deciziilor
+
+| Data | Decizie |
+|---|---|
+| 2026-11-18 | Cookie HttpOnly (Identity) în loc de JWT; Google login; profil = nume, prenume, localitate |
+| 2026-11-20 | Harta e accesibilă doar după login (`[Authorize]` și pe citire) |
+| 2026-11-20 | Schimbare parolă prin `POST /api/auth/password` (cod `PasswordMismatch`) |
+| 2026-11-24 | Confirmări „Am văzut-o și eu” (impact), reguli OwnReport / StatusNotConfirmable |
+| 2026-11-24 | Căutare de gropi apropiate (`/nearby`, 30 m) pentru a evita duplicatele |
+| 2026-11-24 | Numele străzii din Nominatim; de mutat în spatele unui proxy din backend |
+
+## 9. De făcut în backend (lista de pornire)
+
+- [ ] Proiect ASP.NET Core + Identity (cookie) + EF Core cu PostgreSQL/PostGIS (NetTopologySuite).
+- [ ] Endpoint-urile din secțiunea 5, cu `[Authorize]`, cu aceleași coduri de eroare.
+- [ ] Login Google (extern) + redirect înapoi la frontend.
+- [ ] Upload poză (stocare locală / blob), validare tip și mărime.
+- [ ] Client HTTP către ml-service; praguri 0,75 / 0,40 din configurare.
+- [ ] Tabelele de status și confirmări; `confirmedByMe` / `isMine` calculate per utilizator.
+- [ ] Proxy de geocodare cu cache.
+- [ ] (mai târziu) Rol Moderator + listă sortată după impact.

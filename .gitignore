@@ -1,0 +1,44 @@
+# --- Dependențe și build-uri ---
+node_modules/
+dist/
+dist-ssr/
+build/
+
+# --- Secrete și configurări locale (NU se urcă niciodată) ---
+.env
+.env.*
+!.env.example
+*.local
+
+# --- Backend .NET (pentru când îl adăugăm) ---
+bin/
+obj/
+*.user
+appsettings.Development.json
+appsettings.*.local.json
+
+# --- Python / ML (pentru ml-service) ---
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+*.pt
+*.onnx
+runs/
+
+# --- Set de date: poze de test (mari, și drepturile asupra lor trebuie verificate) ---
+gropi_test/
+
+# --- Setări locale ale editorului / Claude Code ---
+.claude/settings.local.json
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# --- Sistem de operare și loguri ---
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+logs/

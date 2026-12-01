@@ -1,0 +1,161 @@
+@import "tailwindcss";
+
+@theme {
+  /* Space Grotesk: grotesk geometric, cu aer „tehnic”; găzduit local (@fontsource), acoperă ș, ț, ă, î, â */
+  --font-sans: "Space Grotesk Variable", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Modul întunecat e controlat de atributul data-theme de pe <html> (setat de useTheme),
+   nu direct de prefers-color-scheme, ca butonul de temă să poată suprascrie sistemul. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+  Tema „B · Portocaliu de semnalizare”: gri cărbune + alb + o singură culoare stridentă,
+  portocaliul conurilor de pe șantier (legat de tema drumurilor). Sticla rămâne, dar mai densă,
+  ca panourile să arate ca niște suprafețe gri compacte, cu margine fină.
+  --accent        = umplutura (butoane, insigne); pe ea textul e închis (--accent-contrast).
+  --accent-text   = portocaliul folosit ca TEXT (linkuri, iconițe), ajustat pentru contrast pe fiecare temă.
+  Toate componentele folosesc doar aceste variabile.
+*/
+:root {
+  color-scheme: light;
+  --bg: #ecece8;
+  --glass-bg: rgba(250, 250, 248, 0.82);
+  --glass-fallback: #fafaf8;
+  --glass-sheen: rgba(255, 255, 255, 0.5);
+  --glass-rim: rgba(255, 255, 255, 0.9);
+  --glass-rim-soft: rgba(255, 255, 255, 0.2);
+  --glass-edge: #e2e2dd;
+  --glass-blur: 20px;
+  --glass-saturate: 160%;
+  --glass-shadow: 0 1px 2px rgba(17, 17, 17, 0.05), 0 14px 34px -12px rgba(17, 17, 17, 0.2);
+  --text: #121212;
+  --text-muted: #5c5c56; /* 6,4:1 */
+  --accent: #ff6a1a;
+  --accent-contrast: #111111; /* 6,6:1 pe portocaliu */
+  --accent-text: #b93d0a; /* 5,1:1 pe fundal deschis */
+  --field: #ffffff;
+  --field-border: #e2e2dd;
+  --radius: 28px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #141416;
+  --glass-bg: rgba(30, 30, 33, 0.84);
+  --glass-fallback: #1e1e21;
+  --glass-sheen: rgba(255, 255, 255, 0.05);
+  --glass-rim: rgba(255, 255, 255, 0.1);
+  --glass-rim-soft: rgba(255, 255, 255, 0.03);
+  --glass-edge: #303034;
+  --glass-blur: 20px;
+  --glass-saturate: 140%;
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 18px 40px -12px rgba(0, 0, 0, 0.7);
+  --text: #f4f4f5;
+  --text-muted: #a1a1aa; /* 6,2:1 */
+  --accent: #ff6a1a;
+  --accent-contrast: #111111;
+  --accent-text: #ff8a4c; /* 6,8:1 pe gri închis */
+  --field: #26262a;
+  --field-border: #36363b;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  /* Fontul e variabil: 420 face textul obișnuit puțin mai „plin” și mai lizibil peste hartă */
+  font-weight: 420;
+  letter-spacing: -0.005em;
+  -webkit-font-smoothing: antialiased;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/*
+  Panou „liquid glass”, construit doar din fundal + umbre (fără pseudo-elemente, ca să meargă
+  pe orice element, poziționat sau nu):
+  - fundal translucid + blur + saturate = sticla propriu-zisă;
+  - un gradient radial alb în colțul de sus = reflexia luminii;
+  - umbre interioare de 1 px: muchie luminoasă sus/stânga, mai stinsă jos/dreapta (specular rim);
+  - o strălucire interioară fină jos, ca lumina care trece prin grosimea sticlei;
+  - umbră exterioară moale, în două straturi, ca panoul să „plutească” peste hartă.
+*/
+.glass {
+  background-color: var(--glass-bg);
+  background-image:
+    radial-gradient(120% 90% at 15% 0%, var(--glass-sheen), transparent 55%),
+    linear-gradient(to bottom, transparent 70%, var(--glass-rim-soft));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-edge);
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-rim),
+    inset 1px 0 0 0 var(--glass-rim-soft),
+    inset -1px 0 0 0 var(--glass-rim-soft),
+    inset 0 -1px 0 0 var(--glass-rim-soft),
+    inset 0 -10px 20px -14px var(--glass-rim),
+    var(--glass-shadow);
+}
+
+/* Fallback opac pentru browsere fără backdrop-filter: lizibilitatea primează. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass {
+    background-color: var(--glass-fallback);
+  }
+}
+
+/* Focus vizibil doar la navigarea cu tastatura */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Punctul albastru „tu ești aici” – animăm doar transform/opacity (ieftin) */
+@keyframes locate-pulse {
+  from { transform: scale(1); opacity: 0.45; }
+  to { transform: scale(3); opacity: 0; }
+}
+.locate-pulse {
+  animation: locate-pulse 2.4s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .locate-pulse { animation: none; opacity: 0.25; transform: scale(1.8); }
+}
+
+/*
+  Apariția markerelor (ex. când un cluster se desface la zoom, ca în Google Maps):
+  cresc de la 50% și devin opace într-o fracțiune de secundă, cu o mică „săritură” la final.
+  Doar transform + opacity, deci nu încarcă harta.
+*/
+@keyframes marker-in {
+  from { opacity: 0; transform: scale(0.5); }
+  to { opacity: 1; transform: scale(1); }
+}
+.marker-in {
+  animation: marker-in 320ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .marker-in { animation-duration: 1ms; }
+}
+
+/* Atribuirea hărții (obligatorie): rămâne vizibilă, dar în stilul aplicației.
+   Prefixul .maplibregl-map câștigă în fața CSS-ului MapLibre, care se încarcă după al nostru. */
+.maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  margin: 0 16px 16px 0;
+  border-radius: 999px;
+  padding: 2px 10px;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  color: var(--text-muted);
+  font: 11px/1.6 var(--font-sans);
+}
+.maplibregl-map .maplibregl-ctrl-attrib a {
+  color: var(--text);
+}
