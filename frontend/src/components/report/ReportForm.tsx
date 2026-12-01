@@ -7,6 +7,7 @@ import type { PreparedPhoto } from '@/lib/image'
 import type { Report } from '@/api/types'
 import { DuplicateCard } from './DuplicateCard'
 import { PhotoPicker } from './PhotoPicker'
+import { FADE, SMOOTH, SNAPPY } from '@/lib/motion'
 
 const MAX_DESCRIPTION = 500
 /** Peste această distanță între GPS-ul pozei și pin, afișăm o atenționare (nu blocăm). */
@@ -33,7 +34,7 @@ const enter = {
   initial: { opacity: 0, y: 14 },
   animate: { opacity: 1, y: 0 },
   exit: { opacity: 0, y: -6 },
-  transition: { type: 'spring', stiffness: 260, damping: 30 },
+  transition: SNAPPY,
 } as const
 
 /**
@@ -95,7 +96,7 @@ export function ReportForm(props: Props) {
                       initial={{ opacity: 0, y: 4 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -4 }}
-                      transition={{ duration: 0.18 }}
+                      transition={FADE}
                       className={`text-lg leading-tight font-bold tracking-tight ${loading ? 'text-(--text-muted)' : ''}`}
                     >
                       {placeLabel}
@@ -220,7 +221,7 @@ function Progress({ step }: { step: Step }) {
               className="block h-full rounded-full bg-(--accent)"
               initial={false}
               animate={{ scaleX: i <= step ? 1 : 0 }}
-              transition={{ type: 'spring', stiffness: 200, damping: 28 }}
+              transition={SMOOTH}
               style={{ originX: 0 }}
             />
           </span>

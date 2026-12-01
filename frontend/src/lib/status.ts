@@ -20,7 +20,9 @@ export const STATUS_META: Record<ReportStatus, StatusMeta> = {
   verificat: { label: 'Verificat', color: '#0072B2', icon: BadgeCheck, iconColor: LIGHT },
   in_reparatie: { label: 'În reparație', color: '#CC79A7', icon: Construction, iconColor: DARK },
   reparat: { label: 'Reparat', color: '#009E73', icon: CircleCheckBig, iconColor: LIGHT },
-  respins: { label: 'Respins', color: '#6B7280', icon: CircleX, iconColor: LIGHT },
+  // Roșu (cerut de autor), nu din Okabe–Ito: roșul-portocaliu de acolo s-ar confunda cu accentul.
+  // Respinsele nu apar pe hartă; roșul se vede în dashboard și în „Rapoartele mele”. Alb pe el: 4,8:1.
+  respins: { label: 'Respins', color: '#DC2626', icon: CircleX, iconColor: LIGHT },
 }
 
 /** Statusurile afișate pe hartă și în legendă (cele respinse apar doar în detaliu). */

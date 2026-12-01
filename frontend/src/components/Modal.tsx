@@ -2,6 +2,7 @@ import { motion } from 'motion/react'
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { IconButton } from './IconButton'
+import { FADE, SNAPPY } from '@/lib/motion'
 
 interface Props {
   title: ReactNode
@@ -60,7 +61,7 @@ export function Modal({ title, subtitle, eyebrow, hero = false, onClose, childre
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.35, ease: 'easeOut' }}
+        transition={FADE}
       />
 
       <motion.div
@@ -68,7 +69,7 @@ export function Modal({ title, subtitle, eyebrow, hero = false, onClose, childre
         initial={{ opacity: 0, scale: 0.94, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
-        transition={{ type: 'spring', stiffness: 320, damping: 30 }}
+        transition={SNAPPY}
       >
         <div className="mb-5 flex items-start justify-between gap-2">
           <div>

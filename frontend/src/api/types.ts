@@ -7,12 +7,36 @@ export type ReportStatus = 'in_verificare' | 'verificat' | 'in_reparatie' | 'rep
 export interface StatusChange {
   status: ReportStatus
   at: string // ISO 8601
+  /** Nota moderatorului la schimbarea statusului (opțională, max. 300 de caractere). */
+  note?: string | null
+}
+
+/**
+ * Schimbările de status pe care le poate face un moderator (din statusul curent → în care).
+ * Aceeași regulă pe server: orice altă trecere primește 409 InvalidTransition.
+ */
+export const STATUS_TRANSITIONS: Record<ReportStatus, ReportStatus[]> = {
+  in_verificare: ['verificat', 'respins'],
+  verificat: ['in_reparatie', 'respins'],
+  in_reparatie: ['reparat'],
+  reparat: [],
+  respins: ['verificat'], // moderatorul poate anula o respingere greșită a detectorului
+}
+
+/** Adresa aproximativă a gropii, obținută din coordonate (geocodare inversă). */
+export interface Address {
+  /** Strada (cu număr, dacă există), ex. „Strada Olteț 7”. null dacă punctul nu e lângă o stradă. */
+  street: string | null
+  /** Cartier / localitate, ex. „Centru, Craiova”. */
+  area: string | null
 }
 
 export interface Report {
   id: string
   lat: number
   lng: number
+  /** Completată de server la creare; null dacă geocodarea n-a reușit. */
+  address: Address | null
   description: string | null
   photoUrl: string
   status: ReportStatus
@@ -47,6 +71,27 @@ export type ReportFeatureCollection = FeatureCollection<Point, ReportProperties>
 /** [minLng, minLat, maxLng, maxLat], aceeași ordine ca în query string. */
 export type BBox = [number, number, number, number]
 
+// ---- Moderare (doar rolul Moderator; altfel 403 NotModerator) ----
+//
+// GET  /api/moderation/reports?status=        -> ModerationReport[] (toate, inclusiv respinse;
+//                                                 sortate după prioritate, apoi cele mai noi primele)
+// POST /api/moderation/reports/{id}/status ChangeStatusInput -> Report (409 InvalidTransition, 404)
+
+/** Un raport văzut de moderator: în plus, prioritatea calculată de server (vezi lib/priority.ts). */
+export interface ModerationReport extends Report {
+  /** 0–100: 50 × încrederea detectorului + 50 × min(confirmări, 20) / 20. */
+  priority: number
+}
+
+export interface ChangeStatusInput {
+  status: ReportStatus
+  /** Opțională, max. 300 de caractere; apare în istoricul raportului. */
+  note?: string
+}
+
+/** Lungimea maximă a notei moderatorului. */
+export const MAX_NOTE = 300
+
 export interface CreateReportInput {
   photo: Blob
   lat: number
@@ -78,6 +123,8 @@ export interface User {
   city: string | null
   /** false = cont creat doar prin Google (nu are parolă de schimbat) */
   hasPassword: boolean
+  /** Are rolul Moderator (Identity): vede panoul de moderare și poate schimba statusul rapoartelor. */
+  isModerator: boolean
 }
 
 export interface LoginInput {

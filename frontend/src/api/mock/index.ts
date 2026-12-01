@@ -1,7 +1,9 @@
 import {
   CONFIRMABLE,
+  STATUS_TRANSITIONS,
   type BBox,
   type ConfirmationState,
+  type ModerationReport,
   type CreateReportInput,
   type Report,
   type ReportFeatureCollection,
@@ -9,8 +11,10 @@ import {
 } from '../types'
 import { ApiError, toFeatureCollection, type Api } from '../shared'
 import { distanceMeters } from '@/lib/geo'
-import { currentUserId, mockAuth, requireUserId } from './auth'
+import { priorityOf } from '@/lib/priority'
+import { currentUserId, mockAuth, requireModeratorId, requireUserId } from './auth'
 import { createMockReports, type StoredReport } from './data'
+import { reverseGeocode } from '../geocode'
 
 /*
   Implementare falsă a API-ului, folosită cât timp backend-ul .NET nu există.
@@ -61,11 +65,13 @@ const inBBox = (r: StoredReport, [minLng, minLat, maxLng, maxLat]: BBox) =>
   r.lng >= minLng && r.lng <= maxLng && r.lat >= minLat && r.lat <= maxLat
 
 // Pragurile cu care simulăm decizia backend-ului pe baza scorului YOLO.
-// ATENȚIE: în mock scorul e ALEATORIU (nu există încă detector), deci o poză bună
-// poate fi „respinsă”. Cu VITE_MOCK_SCORE=0.9 forțezi un anumit scor.
+// Cât nu există detectorul, mock-ul APROBĂ ORICE POZĂ (scor între 0,80 și 0,97), ca să se
+// poată vedea animația de publicare. Pentru celelalte rezultate: VITE_MOCK_SCORE=0.5
+// (moderator) sau 0.1 (respins).
 const APPROVE_AT = 0.75
 const REJECT_BELOW = 0.4
 const FIXED_SCORE = Number.parseFloat(import.meta.env.VITE_MOCK_SCORE ?? '')
+const approvedScore = () => 0.8 + Math.random() * 0.17
 
 export const mockApi: Api = {
   async getReports(bbox): Promise<ReportFeatureCollection> {
@@ -122,17 +128,42 @@ export const mockApi: Api = {
     return { confirmations: set.size, confirmedByMe: false }
   },
 
+  async getModerationReports(status): Promise<ModerationReport[]> {
+    await delay(400, 900)
+    const userId = requireModeratorId()
+    return reports
+      .filter((r) => !status || r.status === status)
+      .map((r) => view(r, userId))
+      .map((r) => ({ ...r, priority: priorityOf(r.confidence, r.confirmations) }))
+      .sort((a, b) => b.priority - a.priority || b.createdAt.localeCompare(a.createdAt))
+  },
+
+  async changeStatus(id, { status, note }) {
+    await delay(400, 800)
+    const userId = requireModeratorId()
+    const r = findOr404(id)
+    // Aceeași regulă ca pe server: doar trecerile din STATUS_TRANSITIONS sunt permise.
+    if (!STATUS_TRANSITIONS[r.status].includes(status))
+      throw new ApiError(409, 'Schimbarea de status nu este permisă.', { InvalidTransition: [''] })
+    r.status = status
+    r.statusHistory = [...r.statusHistory, { status, at: new Date().toISOString(), note: note?.trim() || null }]
+    return view(r, userId)
+  },
+
   async createReport(input: CreateReportInput) {
     await delay()
     const userId = requireUserId()
-    const confidence = Number.isFinite(FIXED_SCORE) ? FIXED_SCORE : Math.random()
+    const confidence = Number.isFinite(FIXED_SCORE) ? FIXED_SCORE : approvedScore()
     const status: ReportStatus =
       confidence >= APPROVE_AT ? 'verificat' : confidence < REJECT_BELOW ? 'respins' : 'in_verificare'
     const now = new Date().toISOString()
+    // Ca serverul: adresa se află o singură dată, la creare, și se păstrează în raport.
+    const address = await reverseGeocode(input.lat, input.lng).catch(() => null)
     const report: StoredReport = {
       id: `mock-${crypto.randomUUID()}`,
       lat: input.lat,
       lng: input.lng,
+      address,
       description: input.description || null,
       photoUrl: URL.createObjectURL(input.photo),
       status,

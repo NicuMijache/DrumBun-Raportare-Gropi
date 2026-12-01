@@ -43,6 +43,9 @@ export const httpApi: Api = {
   confirmReport: (id) => request(`/api/reports/${encodeURIComponent(id)}/confirm`, { method: 'POST' }),
   unconfirmReport: (id) => request(`/api/reports/${encodeURIComponent(id)}/confirm`, { method: 'DELETE' }),
 
+  getModerationReports: (status) => request(`/api/moderation/reports${status ? `?status=${status}` : ''}`),
+  changeStatus: (id, input) => request(`/api/moderation/reports/${encodeURIComponent(id)}/status`, json('POST', input)),
+
   createReport: ({ photo, lat, lng, description }) => {
     const body = new FormData()
     body.append('photo', photo, 'groapa.jpg')

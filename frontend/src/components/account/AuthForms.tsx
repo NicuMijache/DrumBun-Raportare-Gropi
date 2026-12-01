@@ -5,6 +5,7 @@ import { useLogin, useRegister } from '@/api/queries'
 import { errorMessages } from './errors'
 import { CityField, TextField } from './fields'
 import { GoogleButton } from './GoogleButton'
+import { FADE, SNAPPY } from '@/lib/motion'
 
 type Tab = 'login' | 'register'
 
@@ -27,7 +28,7 @@ export function AuthForms() {
               <motion.span
                 layoutId="auth-tab"
                 className="absolute inset-0 rounded-full bg-(--accent)"
-                transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                transition={SNAPPY}
               />
             )}
             <span className="relative">{t === 'login' ? 'Intră în cont' : 'Cont nou'}</span>
@@ -42,7 +43,7 @@ export function AuthForms() {
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.18 }}
+          transition={FADE}
         >
           {tab === 'login' ? <LoginForm /> : <RegisterForm />}
         </motion.div>

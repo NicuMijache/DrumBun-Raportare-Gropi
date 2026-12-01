@@ -7,10 +7,13 @@ import { ApiError } from '../shared'
   păstrată în localStorage, ca să supraviețuiască reîncărcării paginii, ca un cookie.
 
   Cont demo (doar pentru mock): demo@gropi.ro / Demo1234!
+  Cont demo de moderator:      moderator@gropi.ro / Moderator1!
 */
 
-interface StoredUser extends Omit<User, 'hasPassword'> {
+interface StoredUser extends Omit<User, 'hasPassword' | 'isModerator'> {
   password: string | null // null = cont creat doar prin Google
+  /** Rolul Moderator (pe server: tabelul AspNetUserRoles). Lipsă = cetățean obișnuit. */
+  isModerator?: boolean
 }
 
 const DEMO_USER: StoredUser = {
@@ -20,6 +23,16 @@ const DEMO_USER: StoredUser = {
   firstName: 'Ana',
   lastName: 'Ionescu',
   city: 'Craiova',
+}
+
+const MODERATOR_USER: StoredUser = {
+  id: 'user-moderator',
+  email: 'moderator@gropi.ro',
+  password: 'Moderator1!',
+  firstName: 'Elena',
+  lastName: 'Dumitrescu',
+  city: 'Craiova',
+  isModerator: true,
 }
 
 const GOOGLE_USER: StoredUser = {
@@ -38,14 +51,21 @@ interface Store {
   sessionUserId: string | null
 }
 
+/** Conturile care există mereu în mock (și în datele salvate înainte să fie adăugate). */
+const SEED_USERS = [DEMO_USER, MODERATOR_USER]
+
 function load(): Store {
+  let stored: Store = { users: [], sessionUserId: null }
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) return JSON.parse(raw) as Store
+    if (raw) stored = JSON.parse(raw) as Store
   } catch {
     /* stocare indisponibilă: pornim de la zero */
   }
-  return { users: [DEMO_USER], sessionUserId: null }
+  for (const seed of SEED_USERS) {
+    if (!stored.users.some((u) => u.id === seed.id)) stored.users.push({ ...seed })
+  }
+  return stored
 }
 
 const store = load()
@@ -58,7 +78,11 @@ function save() {
   }
 }
 
-const publicUser = ({ password, ...u }: StoredUser): User => ({ ...u, hasPassword: password !== null })
+const publicUser = ({ password, isModerator, ...u }: StoredUser): User => ({
+  ...u,
+  hasPassword: password !== null,
+  isModerator: isModerator ?? false,
+})
 
 export function currentUserId(): string | null {
   return store.sessionUserId
@@ -67,6 +91,14 @@ export function currentUserId(): string | null {
 export function requireUserId(): string {
   if (!store.sessionUserId) throw new ApiError(401, 'Trebuie să fii logat.')
   return store.sessionUserId
+}
+
+/** Ca [Authorize(Roles = "Moderator")] pe server: 401 dacă nu e logat, 403 dacă nu e moderator. */
+export function requireModeratorId(): string {
+  const id = requireUserId()
+  if (!store.users.find((u) => u.id === id)?.isModerator)
+    throw new ApiError(403, 'Doar moderatorii au acces.', { NotModerator: [''] })
+  return id
 }
 
 // Aceleași reguli ca opțiunile de parolă configurate în Identity pe backend.

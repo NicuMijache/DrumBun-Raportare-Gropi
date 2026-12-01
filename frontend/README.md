@@ -36,16 +36,18 @@ npm run dev                  # http://localhost:5173
 | `VITE_USE_MOCK`            | `true`                   | `true` = date false în browser, fără backend; `false` = backend-ul .NET real           |
 | `VITE_API_URL`             | gol (același domeniu)    | adresa API-ului; gol în dezvoltare, pentru că `/api` trece prin proxy-ul Vite          |
 | `BACKEND_URL`              | `http://localhost:5000`  | unde rulează backend-ul .NET în dezvoltare (ținta proxy-ului)                          |
-| `VITE_MOCK_SCORE`          | gol (aleatoriu)          | doar mock: scor fix al detectorului (`0.9` aprobat, `0.5` moderator, `0.1` respins)    |
+| `VITE_MOCK_SCORE`          | gol (aprobă orice)       | doar mock: scor fix al detectorului (`0.9` aprobat, `0.5` moderator, `0.1` respins)    |
 | `VITE_MAP_STYLE_URL`       | OpenFreeMap Positron     | stilul hărții în tema luminoasă (ex. Stadia / MapTiler pentru demo)                    |
 | `VITE_MAP_STYLE_URL_DARK`  | OpenFreeMap Dark         | stilul hărții în tema întunecată                                                       |
 | `VITE_GEOCODER_URL`        | Nominatim (OSM)          | serviciul de geocodare inversă (numele străzii de sub pin)                             |
 
-**Contul demo din mock:** datele de logare sunt în `src/api/mock/auth.ts` (comentariul de sus).
+**Conturile demo din mock:** datele de logare sunt în `src/api/mock/auth.ts` (comentariul de sus):
+un cetățean și un moderator.
 „Continuă cu Google” loghează în mock un cont de test fără localitate, ca să se vadă completarea profilului.
 
-**De ce sunt respinse unele poze în mock?** Fără detector real, scorul e aleatoriu, ca să se poată
-testa toate rezultatele. Pentru un demo, setează `VITE_MOCK_SCORE=0.9`.
+**Ce scor dă mock-ul?** Cât nu există detectorul real, orice poză e aprobată (scor între 80% și 97%),
+ca să se vadă animația de publicare. Ca să testezi celelalte rezultate, setează `VITE_MOCK_SCORE=0.5`
+(trimis la moderator) sau `VITE_MOCK_SCORE=0.1` (respins).
 
 ---
 
@@ -54,7 +56,7 @@ testa toate rezultatele. Pentru un demo, setează `VITE_MOCK_SCORE=0.9`.
 ```
 src/
 ├── main.tsx              intrarea: QueryClient, MotionConfig (reduced motion)
-├── App.tsx               ecranul unic: harta + butoane + panouri; ține starea de UI
+├── App.tsx               harta (și, pentru moderatori, dashboard-ul /dashboard): leagă hook-urile și așază componentele
 ├── index.css             Tailwind, variabilele temei (luminos / întunecat), clasa .glass
 ├── api/                  SINGURUL loc care accesează date
 │   ├── types.ts          contractul cu backend-ul (tipuri + lista endpoint-urilor)
@@ -71,15 +73,31 @@ src/
 │   ├── useGeolocation.ts cererea locației, cu fallback pe Craiova
 │   └── maplibreWorker.ts configurarea worker-ului MapLibre pentru Vite
 ├── components/
-│   ├── report/           panoul de raportare, alegerea pozei, „Se verifică…”, rezultate, detaliu
+│   ├── report/           panoul de raportare, alegerea pozei, „Se verifică…”, rezultate, detaliu, „Locație”
+│   ├── moderation/       dashboard-ul moderatorului: cifre, lista după prioritate, harta, detaliul, schimbarea statusului
 │   ├── account/          logare / cont nou, „Profilul meu” (editare date și parolă), „Contul meu”, „Rapoartele mele”
 │   ├── Modal.tsx         fereastra centrată cu fundal blurat, comună logării și profilului
+│   ├── SidePanel.tsx     panoul lateral comun (raportare, detaliu, cont): animație + Esc
 │   ├── panel.ts          dimensiunile și stilul comun al panourilor laterale
+│   ├── TopActions.tsx    dreapta sus: tema și contul
+│   ├── MapControls.tsx   dreapta jos: „Locația mea” și zoom-ul
+│   ├── ReportButton.tsx  butonul principal „Raportează o groapă”
 │   ├── StatusFilter.tsx  filtrul de statusuri, stânga jos (ține loc și de legendă)
 │   ├── NearbyCard.tsx    „În jurul tău”: cele mai apropiate gropi de centrul hărții
 │   └── …                 mesaje, buton cu iconiță, marker care „zboară”
-├── hooks/useTheme.ts     tema: urmează sistemul, butonul o suprascrie și o ține minte
-└── lib/                  funcții pure: config, statusuri, geometrie, pregătirea pozei
+├── hooks/                starea aplicației, câte un hook pentru fiecare rol
+│   ├── useSession.ts     cine e logat; reacția la logare / deconectare
+│   ├── useMapReports.ts  zona vizibilă, rapoartele cerute, filtrul și numărătorile
+│   ├── useReportFlow.ts  raportarea văzută din hartă: pinul, blocarea lui, „zborul” markerului
+│   ├── useSelection.ts   raportul deschis în detaliu și mișcarea hărții spre el
+│   ├── useToast.ts       mesajul scurt care dispare singur
+│   ├── useLiquidGlass.ts aplică refracția „Liquid Glass” pe un element, după mărimea lui
+│   ├── useRoute.ts       cele două ecrane („/” și „/dashboard”) prin History API, fără bibliotecă de router
+│   └── useTheme.ts       tema: urmează sistemul, butonul o suprascrie și o ține minte
+└── lib/                  funcții pure: config, statusuri, geometrie, pregătirea pozei,
+    ├── motion.ts         presetările de animație (SMOOTH, SNAPPY, BOUNCY, FADE)
+    ├── priority.ts       prioritatea pentru moderator (50 × încredere + 50 × confirmări / 20)
+    └── liquidGlass.ts    generează filtrele SVG de refracție (harta de deplasare)
 ```
 
 ---
@@ -91,10 +109,16 @@ Backend-ul .NET trebuie să respecte aceste tipuri (sursa: `src/api/types.ts`).
 ```ts
 type ReportStatus = "in_verificare" | "verificat" | "in_reparatie" | "reparat" | "respins";
 
+interface Address {
+  street: string | null;       // ex. „Strada Olteț 7”
+  area: string | null;         // ex. „Centru, Craiova”
+}
+
 interface Report {
   id: string;
   lat: number;
   lng: number;
+  address: Address | null;     // completată de server la creare (geocodare inversă)
   description: string | null;
   photoUrl: string;
   status: ReportStatus;
@@ -113,6 +137,7 @@ interface User {
   lastName: string | null;
   city: string | null;         // doar localitatea de reședință
   hasPassword: boolean;        // false = cont doar prin Google (nu are parolă de schimbat)
+  isModerator: boolean;        // are rolul Moderator
 }
 ```
 
@@ -130,6 +155,16 @@ interface User {
 
 Rezultatul trimiterii se citește din `status`: `verificat` = aprobat automat,
 `in_verificare` = trimis la moderator, `respins` = detectorul nu a găsit o groapă.
+
+### Moderare (doar rolul Moderator)
+
+| Metodă | Ruta                                    | Răspuns                                                                 |
+| ------ | --------------------------------------- | ----------------------------------------------------------------------- |
+| GET    | `/api/moderation/reports?status=`       | rapoartele cu `priority` (0–100), cele mai prioritare primele           |
+| POST   | `/api/moderation/reports/{id}/status`   | `{ status, note? }` → `Report`; 409 `InvalidTransition`                  |
+
+Prioritatea = 50 × încrederea detectorului + 50 × min(confirmări, 20) / 20 (`src/lib/priority.ts`).
+Detalii și tranzițiile de status permise: [`docs/CONTEXT.md`](../docs/CONTEXT.md).
 
 ### Conturi (ASP.NET Core Identity, cookie HttpOnly)
 
@@ -153,7 +188,9 @@ Parola: minimum 8 caractere, cu literă mare, literă mică, cifră și simbol (
 
 **Stack minim.** Vite + React + TypeScript, Tailwind pentru stil, Motion pentru animații,
 MapLibre prin `react-map-gl` pentru hartă. Fără Redux și fără router: aplicația are un singur ecran
-(harta), iar starea de UI încape în `App.tsx`. Magic UI nu a fost necesar: componentele animate
+(harta), iar starea de UI e împărțită în câteva hook-uri mici (`hooks/`), câte unul pe rol: sesiunea,
+rapoartele de pe hartă, raportarea, selecția, mesajele. `App.tsx` doar le leagă și impune regula
+„un singur panou lateral deschis odată”. Magic UI nu a fost necesar: componentele animate
 de care aveam nevoie (panouri laterale, fereastră modală, scanarea pozei)
 se fac direct cu Motion, deci nu am adăugat o dependență în plus.
 
@@ -232,6 +269,43 @@ Okabe–Ito), ca să nu se confunde cu accentul. Panourile folosesc o singură c
 blur, margine fină și umbră moale), cu fallback opac pentru browserele fără `backdrop-filter`.
 Pagina de logare e un card centrat peste harta blurată, cu titlu mare și butoane-pastilă.
 
+**Liquid Glass pe controalele de peste hartă.** Butoanele care plutesc peste hartă (tema și contul,
+„Locația mea”, zoom-ul, filtrele pliate și „Raportează o groapă”) sunt din sticlă care **îndoaie**
+harta de sub ea la margini (refracție), nu doar o blurează. Panourile cu text rămân pe sticla densă,
+ca să se citească ușor: aceeași regulă ca la Apple (sticla e pentru controale, nu pentru conținut).
+Tehnic: pentru fiecare control, `lib/liquidGlass.ts` desenează pe un `<canvas>` o „hartă de
+deplasare” (culoarea fiecărui pixel spune de unde se ia pixelul de fundal: neutru în mijloc, tot mai
+mult dinspre interior spre margine) și o folosește într-un filtru SVG `feDisplacementMap`, aplicat prin
+`backdrop-filter`. Cele trei culori se deplasează puțin diferit, ceea ce dă o dispersie discretă doar pe
+contur. Hook-ul `useLiquidGlass` reface filtrul când elementul își schimbă mărimea. Refracția merge doar
+în browserele Chromium (Chrome, Edge, Android); în Safari și Firefox controalele rămân cu sticlă blurată,
+ceva mai opacă. Butonul principal e sticlă colorată în portocaliu, cu acoperire de 82%, ca textul închis
+să păstreze contrastul AA; cu „mai puțină transparență” cerută în sistem, controalele devin opace.
+
+**Dashboard-ul moderatorului (`/dashboard`, doar moderatori).** Se deschide din butonul „Dashboard” din
+dreapta sus. Varianta „B” aleasă de autor: sus, câte rapoarte sunt în fiecare etapă (de verificat, verificate,
+în reparație, reparate); în stânga, lista rapoartelor sortată după prioritate, cu filtre de status (implicit
+„În verificare”, adică ce așteaptă decizia moderatorului) și căutare după stradă / cartier (fără diacritice).
+Filtrele și cifrele au culoarea statusului lor, aceeași ca markerele de pe hartă (căsuța aleasă e plină,
+celelalte nuanțate), deci culoarea înseamnă același lucru peste tot. În dreapta,
+harta, sincronizată cu lista: click pe un rând aduce groapa în zona liberă a hărții, click pe un marker
+selectează și derulează rândul lui. Pe harta moderatorului apar și rapoartele respinse (roșu), ca să poată
+verifica și anula o respingere greșită; pe harta cetățenilor ele rămân ascunse (opțiunea `showRejected`). Detaliul arată și calculul priorității (câte puncte vin din încrederea
+detectorului și câte din confirmări), ca formula să se poată verifica direct în aplicație. Toate rapoartele
+vin într-o singură cerere, iar filtrarea se face în browser, deci cifrele din antet rămân corecte oricare ar fi
+filtrul. **Schimbarea statusului:** în detaliu apar doar trecerile permise din statusul curent (aceeași regulă,
+`STATUS_TRANSITIONS`, ca pe server): „Aprobă” / „Respinge” pentru o groapă în verificare, „Trimite la reparat”,
+„Marchează reparată”. Fiecare cere o confirmare, cu o notă opțională care rămâne în istoric. Butonul așteaptă
+lista nouă de la server, apoi statusul nou apare peste tot (listă, cifre, hartă, istoric); dacă altcineva a
+schimbat statusul între timp (409 `InvalidTransition`), lista se reîncarcă. Nu am adăugat o bibliotecă de router pentru două ecrane: `useRoute` folosește direct History API
+(`pushState` + evenimentul `popstate`), deci merg și butoanele Înapoi / Înainte ale browserului.
+
+**Locația gropii.** În detaliu, secțiunea „Locație” arată strada, zona și coordonatele, cu „Pe hartă”
+(centrează harta pe groapă) și „Copiază” (adresa și coordonatele, de trimis mai departe). Adresa e salvată în
+raport de server, o singură dată la creare, pentru că Nominatim permite doar o cerere pe secundă și nu se
+poate cere pentru fiecare groapă afișată. În mock, adresele celor 30 de gropi demo sunt cele reale ale
+coordonatelor lor (aflate o dată și scrise în date), iar un raport nou își cere adresa la trimitere.
+
 **Detaliul unui raport.** La click pe o groapă, markerul rămâne pe hartă (mărit, cu un inel care pulsează),
 iar panoul alunecă din stânga cu un spring moale, fără rebound; conținutul apare eșalonat. Harta se mută
 doar dacă markerul ar ajunge sub panou. Un click simplu pe hartă, pe lângă panou, îl închide; tragerea
@@ -242,12 +316,18 @@ pe alt marker deschide direct raportul acela.
 - Contrast WCAG AA verificat numeric: text normal ≥ 4,5:1 pe sticlă în ambele teme; textul închis pe
   portocaliu are 6,6:1, iar portocaliul folosit ca text are 5,1:1 (luminos) și 6,8:1 (întunecat).
 - Statusurile folosesc paleta Okabe–Ito (distinctă pentru daltoniști) și au mereu iconiță + etichetă;
-  iconița e închisă pe galben și roz, unde albul ar fi avut contrast prea mic.
+  iconița e închisă pe galben și roz, unde albul ar fi avut contrast prea mic. Excepție: „Respins” e roșu
+  (`#DC2626`, ales de autor; iconița albă are 4,8:1). Roșul și verdele („Reparat”) se pot confunda la
+  daltonism, dar fiecare status are iconița și eticheta lui, deci culoarea nu e singurul indiciu.
 - Toate butoanele-iconiță au `aria-label` și zonă de atingere de minimum 44 px; focusul e vizibil.
 - Pinul se poate muta și cu săgețile; panourile se închid cu Esc.
 - Fereastra de logare folosește `<dialog>` nativ: restul paginii devine inert cât e deschisă.
 
 **Animații și performanță.**
+- Toate animațiile folosesc patru presetări din `lib/motion.ts`: `SMOOTH` (panouri, fără rebound),
+  `SNAPPY` (elemente mici), `BOUNCY` (feedback, cu un mic rebound) și `FADE` (doar opacitate). Un
+  resort e descris de rigiditate și amortizare; raportul de amortizare ζ = damping / (2·√stiffness)
+  arată dacă se oprește lin (ζ ≈ 1) sau trece puțin de țintă (ζ < 1). Așa mișcarea e consecventă.
 - Se animă doar `transform` și `opacity` (ieftine pentru GPU); blur-ul de sub fereastra de logare
   are rază fixă, iar animăm doar opacitatea stratului.
 - `prefers-reduced-motion` e respectat: Motion (`MotionConfig reducedMotion="user"`), animațiile CSS
@@ -259,7 +339,6 @@ pe alt marker deschide direct raportul acela.
 
 ## În afara scopului (deocamdată)
 
-- Panoul de moderator (rolul `Moderator` din Identity e prevăzut în backend).
+- Versiunea pentru telefon: acum aplicația e gândită pentru browserul de pe PC; varianta de telefon
+  (panouri ca foi trase cu degetul) vine mai târziu.
 - Notificări, PWA / funcționare offline.
-- Adaptarea completă pentru telefon (interfața e gândită întâi pentru PC; pe ecrane înguste
-  panourile devin foi în partea de jos, fără tragere cu degetul).

@@ -1,12 +1,14 @@
-import { motion } from 'motion/react'
-import { ChevronRight, Navigation } from 'lucide-react'
-import { useMemo } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { ChevronDown, ChevronRight, Navigation } from 'lucide-react'
+import { useId, useMemo, useState } from 'react'
 import type { ReportFeature } from '@/api/types'
 import { directionName, distanceMeters, formatDistance, type LatLng } from '@/lib/geo'
+import { SMOOTH, SNAPPY } from '@/lib/motion'
 import { STATUS_META } from '@/lib/status'
 import type { SelectedReport } from '@/map/MapView'
 import { StatusDot } from './StatusDot'
 
+/** Câte gropi arătăm din prima; restul apar la „Vezi toate”. */
 const SHOWN = 3
 
 interface Props {
@@ -30,8 +32,11 @@ function screenAngle(from: LatLng, to: LatLng) {
 /**
  * Cardul din stânga sus: cele mai apropiate gropi de centrul hărții (pe raza indicatorilor
  * de pe margine), cu distanța și direcția. Click pe una → se deschide detaliul ei.
+ * Din prima se văd cele mai apropiate 3; „Vezi toate” desfășoară restul (listă derulabilă).
  */
 export function NearbyCard({ features, center, user, radiusM, onOpen }: Props) {
+  const [expanded, setExpanded] = useState(false)
+  const moreId = useId()
   const nearby = useMemo(
     () =>
       features
@@ -67,33 +72,80 @@ export function NearbyCard({ features, center, user, radiusM, onOpen }: Props) {
 
       {nearby.length > 0 && (
         <ul className="mt-1">
-          {nearby.slice(0, SHOWN).map(({ f, at, distance }, i) => (
-            <motion.li
-              key={f.properties.id}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.04 }}
-            >
-              <button
-                type="button"
-                onClick={() => onOpen({ ...f.properties, ...at })}
-                className="flex min-h-11 w-full items-center gap-2.5 rounded-2xl px-2 py-1.5 text-left text-sm hover:bg-(--field)"
-              >
-                <StatusDot status={f.properties.status} size={26} />
-                <span className="min-w-0 flex-1 leading-tight">
-                  <span className="block font-semibold">{STATUS_META[f.properties.status].label}</span>
-                  <span className="block truncate text-xs text-(--text-muted)">
-                    spre {directionName(screenAngle(center, at))}
-                    {f.properties.description ? ` · ${f.properties.description}` : ''}
-                  </span>
-                </span>
-                <span className="text-xs font-bold whitespace-nowrap tabular-nums">{formatDistance(distance)}</span>
-                <ChevronRight className="size-4 shrink-0 text-(--text-muted)" aria-hidden />
-              </button>
+          {nearby.slice(0, SHOWN).map((item, i) => (
+            <motion.li key={item.f.properties.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
+              <Row {...item} center={center} onOpen={onOpen} />
             </motion.li>
           ))}
         </ul>
       )}
+
+      {/* Restul gropilor: se desfășoară sub primele trei, cu derulare dacă sunt multe */}
+      <AnimatePresence initial={false}>
+        {expanded && nearby.length > SHOWN && (
+          <motion.div
+            id={moreId}
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={SMOOTH}
+            className="overflow-hidden"
+          >
+            <ul className="max-h-[40vh] overflow-y-auto overscroll-contain">
+              {nearby.slice(SHOWN).map((item) => (
+                <li key={item.f.properties.id}>
+                  <Row {...item} center={center} onOpen={onOpen} />
+                </li>
+              ))}
+            </ul>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {nearby.length > SHOWN && (
+        <button
+          type="button"
+          onClick={() => setExpanded((e) => !e)}
+          aria-expanded={expanded}
+          aria-controls={moreId}
+          className="mt-0.5 flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl text-xs font-bold text-(--accent-text) transition-colors hover:bg-(--hover-wash)"
+        >
+          {expanded ? 'Arată mai puține' : `Vezi toate (${nearby.length})`}
+          <motion.span animate={{ rotate: expanded ? 180 : 0 }} transition={SNAPPY} className="grid">
+            <ChevronDown className="size-4" aria-hidden />
+          </motion.span>
+        </button>
+      )}
     </section>
+  )
+}
+
+interface RowProps {
+  f: ReportFeature
+  at: LatLng
+  distance: number
+  center: LatLng
+  onOpen: (r: SelectedReport) => void
+}
+
+/** Un rând din listă: statusul, direcția (+ descrierea), distanța. */
+function Row({ f, at, distance, center, onOpen }: RowProps) {
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen({ ...f.properties, ...at })}
+      className="flex min-h-11 w-full items-center gap-2.5 rounded-2xl px-2 py-1.5 text-left text-sm transition-colors hover:bg-(--hover-wash)"
+    >
+      <StatusDot status={f.properties.status} size={26} />
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="block font-semibold">{STATUS_META[f.properties.status].label}</span>
+        <span className="block truncate text-xs text-(--text-muted)">
+          spre {directionName(screenAngle(center, at))}
+          {f.properties.description ? ` · ${f.properties.description}` : ''}
+        </span>
+      </span>
+      <span className="text-xs font-bold whitespace-nowrap tabular-nums">{formatDistance(distance)}</span>
+      <ChevronRight className="size-4 shrink-0 text-(--text-muted)" aria-hidden />
+    </button>
   )
 }

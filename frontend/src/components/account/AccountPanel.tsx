@@ -1,13 +1,10 @@
-import { motion } from 'motion/react'
 import { LogOut, MapPin, Pencil, X } from 'lucide-react'
-import { useEffect, useId } from 'react'
+import { useId } from 'react'
 import { useLogout } from '@/api/queries'
 import type { Report, User } from '@/api/types'
 import { IconButton } from '@/components/IconButton'
-import { PANEL_CLASS, PANEL_WIDTH } from '@/components/panel'
+import { SidePanel } from '@/components/SidePanel'
 import { MyReports } from './MyReports'
-
-const spring = { type: 'spring', stiffness: 320, damping: 34 } as const
 
 interface Props {
   /** Utilizatorul logat, cu profilul complet (logarea se face în AuthDialog). */
@@ -23,22 +20,8 @@ export function AccountPanel({ user, onClose, onOpenReport, onEditProfile }: Pro
   const logout = useLogout()
   const titleId = useId()
 
-  useEffect(() => {
-    // Esc închide panoul, dar nu când e deschisă peste el o fereastră (<dialog>), care se închide prima.
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('dialog[open]') && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-
   return (
-    <motion.aside
-      aria-labelledby={titleId}
-      initial={{ x: -PANEL_WIDTH - 32, opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
-      exit={{ x: -PANEL_WIDTH - 32, opacity: 0 }}
-      transition={spring}
-      className={PANEL_CLASS}
-    >
+    <SidePanel labelledBy={titleId} onClose={onClose}>
       <header className="flex items-start justify-between gap-2 p-5 pb-3">
         <h2 id={titleId} className="text-xl font-bold tracking-tight">
           Contul meu
@@ -76,12 +59,12 @@ export function AccountPanel({ user, onClose, onOpenReport, onEditProfile }: Pro
           type="button"
           onClick={() => logout.mutate(undefined, { onSuccess: onClose })}
           disabled={logout.isPending}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-bold transition-colors hover:bg-(--field)"
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-bold transition-colors hover:bg-(--hover-wash)"
         >
           <LogOut className="size-4" aria-hidden /> Deconectare
         </button>
       </div>
-    </motion.aside>
+    </SidePanel>
   )
 }
 

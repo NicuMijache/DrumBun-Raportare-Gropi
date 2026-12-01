@@ -11,6 +11,7 @@ import { formatDate, STATUS_META } from '@/lib/status'
 /** De la câte confirmări primește un marker insigna „popular”. */
 const POPULAR_AT = 10
 import type { Coords } from './useGeolocation'
+import { BOUNCY } from '@/lib/motion'
 
 /*
   Markerele sunt elemente HTML poziționate de MapLibre. Le animăm doar cu
@@ -53,7 +54,7 @@ export function ReportMarker({
         <motion.span
           className="relative rounded-full"
           animate={{ scale: selected ? 1.3 : 1 }}
-          transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+          transition={BOUNCY}
           style={{ boxShadow: selected ? `0 0 0 4px var(--glass-fallback), 0 0 0 6px ${color}` : undefined }}
         >
           <StatusDot status={report.status} size={32} />
@@ -152,7 +153,7 @@ export function ReportPin({
         }}
         initial={{ y: -40, opacity: 0 }}
         animate={{ y: dragging ? -10 : 0, opacity: 1, scale: dragging ? 1.12 : 1 }}
-        transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+        transition={BOUNCY}
         className={`block rounded-full ${locked ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'}`}
       >
         <MapPin

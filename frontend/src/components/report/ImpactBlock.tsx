@@ -4,6 +4,7 @@ import { useConfirmation } from '@/api/queries'
 import { CONFIRMABLE, type Report } from '@/api/types'
 import { errorMessages } from '@/components/account/errors'
 import { pluralRo } from '@/lib/plural'
+import { BOUNCY, SNAPPY } from '@/lib/motion'
 
 type Props = Pick<Report, 'id' | 'status' | 'confirmations' | 'confirmedByMe' | 'isMine'>
 
@@ -38,7 +39,7 @@ export function ImpactBlock(report: Props) {
                   initial={{ y: '-100%', opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   exit={{ y: '100%', opacity: 0 }}
-                  transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                  transition={SNAPPY}
                 >
                   {c.confirmations}
                 </motion.span>
@@ -70,7 +71,7 @@ export function ImpactBlock(report: Props) {
                 initial={{ scale: 0.4, rotate: -30, opacity: 0 }}
                 animate={{ scale: 1, rotate: 0, opacity: 1 }}
                 exit={{ scale: 0.4, opacity: 0 }}
-                transition={{ type: 'spring', stiffness: 500, damping: 22 }}
+                transition={BOUNCY}
                 className="grid"
               >
                 {c.confirmedByMe ? <Check className="size-4" strokeWidth={3} aria-hidden /> : <ThumbsUp className="size-4" aria-hidden />}

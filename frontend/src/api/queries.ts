@@ -1,7 +1,18 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from './index'
-import type { BBox, ChangePasswordInput, ConfirmationState, CreateReportInput, LoginInput, ProfileInput, RegisterInput, User } from './types'
+import type {
+  BBox,
+  ChangePasswordInput,
+  ChangeStatusInput,
+  ConfirmationState,
+  CreateReportInput,
+  LoginInput,
+  ProfileInput,
+  RegisterInput,
+  ReportStatus,
+  User,
+} from './types'
 
 /*
   Hook-uri TanStack Query peste `api`. Componentele nu apelează fetch direct:
@@ -101,7 +112,9 @@ export function useLogout() {
     mutationFn: api.logout,
     onSuccess: () => {
       client.setQueryData(ME, null)
-      client.removeQueries({ queryKey: ['my-reports'] }) // nu lăsăm datele altcuiva în cache
+      // Nu lăsăm datele altcuiva în cache (următorul utilizator poate să nu fie moderator).
+      client.removeQueries({ queryKey: ['my-reports'] })
+      client.removeQueries({ queryKey: ['moderation'] })
     },
   })
 }
@@ -153,4 +166,36 @@ export function useConfirmation(report: { id: string } & ConfirmationState) {
     pending: mutation.isPending,
     error: mutation.error,
   }
+}
+
+// ---------- moderare (doar moderatori) ----------
+
+/** Lista moderatorului: toate rapoartele (sau doar cele cu `status`), cele mai prioritare primele. */
+export function useModerationReports(status: ReportStatus | null, enabled: boolean) {
+  return useQuery({
+    queryKey: ['moderation', status],
+    queryFn: () => api.getModerationReports(status ?? undefined),
+    enabled,
+    // La schimbarea filtrului, lista veche rămâne pe ecran până sosește cea nouă.
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** Schimbarea statusului unui raport de către moderator. */
+export function useChangeStatus() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...input }: { id: string } & ChangeStatusInput) => api.changeStatus(id, input),
+    onSuccess: (report) => {
+      client.setQueryData(['report', report.id], report)
+      // Statusul nou trebuie să apară peste tot: harta, „Rapoartele mele” și lista moderatorului.
+      client.invalidateQueries({ queryKey: ['reports'] })
+      client.invalidateQueries({ queryKey: ['my-reports'] })
+      // Întoarcem promisiunea: mutația rămâne „în lucru” până sosește lista nouă, ca detaliul
+      // să nu arate o clipă statusul vechi după confirmare.
+      return client.invalidateQueries({ queryKey: ['moderation'] })
+    },
+    // Ex. 409 InvalidTransition (altcineva a schimbat statusul între timp): reîncărcăm lista.
+    onError: () => client.invalidateQueries({ queryKey: ['moderation'] }),
+  })
 }

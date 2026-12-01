@@ -2,8 +2,10 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Check, ChevronDown, SlidersHorizontal } from 'lucide-react'
 import { useId, useState } from 'react'
 import type { ReportStatus } from '@/api/types'
+import { useLiquidGlass } from '@/hooks/useLiquidGlass'
 import { MAP_STATUSES, STATUS_META } from '@/lib/status'
 import { StatusDot } from './StatusDot'
+import { SMOOTH, SNAPPY } from '@/lib/motion'
 
 interface Props {
   /** Statusurile afișate acum pe hartă. */
@@ -12,8 +14,6 @@ interface Props {
   /** Câte rapoarte din fiecare status sunt în zona vizibilă a hărții. */
   counts: Partial<Record<ReportStatus, number>>
 }
-
-const spring = { type: 'spring', stiffness: 320, damping: 34 } as const
 
 const HINTS: Partial<Record<ReportStatus, string>> = {
   in_verificare: 'așteaptă un moderator',
@@ -28,6 +28,7 @@ export function StatusFilter({ selected, onChange, counts }: Props) {
   // Pornește pliat: harta are prioritate; filtrul se deschide la nevoie.
   const [open, setOpen] = useState(false)
   const listId = useId()
+  const glass = useLiquidGlass<HTMLDivElement>()
   const allOn = selected.size === MAP_STATUSES.length
   const total = MAP_STATUSES.reduce((n, s) => n + (selected.has(s) ? (counts[s] ?? 0) : 0), 0)
 
@@ -39,13 +40,14 @@ export function StatusFilter({ selected, onChange, counts }: Props) {
   }
 
   return (
-    <div className="glass w-64 rounded-3xl p-1.5">
+    // Pliat e un control (Liquid Glass); deschis devine o listă cu text, deci trece pe sticla densă.
+    <div ref={glass} className={`${open ? 'glass' : 'liquid'} w-64 rounded-3xl p-1.5`}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls={listId}
-        className="flex h-11 w-full items-center gap-2 rounded-2xl px-3 text-sm font-bold hover:bg-(--field)"
+        className="flex h-11 w-full items-center gap-2 rounded-2xl px-3 text-sm font-bold transition-colors hover:bg-(--hover-wash)"
       >
         <SlidersHorizontal className="size-4" aria-hidden />
         <span className="flex-1 text-left">Filtre</span>
@@ -54,7 +56,7 @@ export function StatusFilter({ selected, onChange, counts }: Props) {
             {selected.size}/{MAP_STATUSES.length}
           </span>
         )}
-        <motion.span animate={{ rotate: open ? 180 : 0 }} transition={spring}>
+        <motion.span animate={{ rotate: open ? 180 : 0 }} transition={SNAPPY}>
           <ChevronDown className="size-4" aria-hidden />
         </motion.span>
       </button>
@@ -66,7 +68,7 @@ export function StatusFilter({ selected, onChange, counts }: Props) {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            transition={spring}
+            transition={SMOOTH}
             className="overflow-hidden"
           >
             <fieldset className="px-1.5 pb-1.5">
@@ -81,7 +83,7 @@ export function StatusFilter({ selected, onChange, counts }: Props) {
                         role="checkbox"
                         aria-checked={on}
                         onClick={() => toggle(s)}
-                        className={`flex min-h-11 w-full items-center gap-2.5 rounded-2xl px-2 text-left text-sm transition-opacity hover:bg-(--field) ${on ? '' : 'opacity-50'}`}
+                        className={`flex min-h-11 w-full items-center gap-2.5 rounded-2xl px-2 text-left text-sm transition-opacity hover:bg-(--hover-wash) ${on ? '' : 'opacity-50'}`}
                       >
                         <StatusDot status={s} size={24} />
                         <span className="flex-1 leading-tight">

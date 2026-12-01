@@ -67,6 +67,54 @@ function historyFor(status: ReportStatus, created: number, rand: () => number): 
   })
 }
 
+/*
+  Adresele reale ale celor 30 de puncte de mai jos (în aceeași ordine), aflate o singură dată
+  prin Nominatim (geocodare inversă) și scrise aici, ca demo-ul să nu facă 30 de cereri la pornire.
+  Serverul real află adresa la crearea raportului și o păstrează în baza de date.
+*/
+const ADDRESSES: [street: string | null, area: string][] = [
+  ['Strada Brestei', 'Brestei, Craiova'],
+  ['Strada Țărăncuței', 'Fața Luncii, Craiova'],
+  ['Strada Dobrogea', 'Catargiu, Craiova'],
+  [null, 'Catargiu, Craiova'],
+  ['Strada Vișeu', 'Catargiu, Craiova'],
+  ['Strada Filantropiei 1', 'Centru, Craiova'],
+  ['Strada George Enescu', 'George Enescu, Craiova'],
+  ['Strada General Constantin Argetoianu 24A', 'Brazda lui Novac, Craiova'],
+  ['Strada Fața Luncii', 'Fața Luncii, Craiova'],
+  ['Aleea Voinicului', 'Ungureni, Craiova'],
+  ['Aleea 1 Depoului', 'Brazda lui Novac, Craiova'],
+  ['Aleea 1 Teilor', 'Bariera Vâlcii, Craiova'],
+  ['Strada Dorobanților', 'Nisipuri Dorobănția, Craiova'],
+  [null, 'Bariera Vâlcii, Craiova'],
+  ['Strada Toporași 45', 'Severinului, Craiova'],
+  ['Bulevardul Ilie Balaci', 'Fața Luncii, Craiova'],
+  ['Calea București 126', 'Sărari, Craiova'],
+  ['Strada Crângului', 'Fața Luncii, Craiova'],
+  ['Strada Aristizza Romanescu', 'Craiovița Nouă, Craiova'],
+  ['Bulevardul Ilie Balaci', 'Fața Luncii, Craiova'],
+  ['Strada Vasile Alecsandri 74', 'Rovine, Craiova'],
+  ['Strada Tabaci 1', '1 Mai, Craiova'],
+  ['Aleea 1 Drumul Fabricii', 'Fața Luncii, Craiova'],
+  ['Strada General Dragalina 60A', 'Siloz, Craiova'],
+  ['Aleea 4 Teilor', 'Bariera Vâlcii, Craiova'],
+  ['Calea București', 'Lăpuș - Argeș, Craiova'],
+  ['Strada George Fotino 10', 'Rovine, Craiova'],
+  ['Strada Lăstăriș', 'Fața Luncii, Craiova'],
+  ['Strada Drumului Jiului 10', 'Fața Luncii, Craiova'],
+  ['Strada Alexandru Macedonski 51', 'Ungureni, Craiova'],
+]
+
+/**
+ * Scorul detectorului, coerent cu statusul (aceleași praguri ca decizia automată, 0,40 și 0,75):
+ * respinse sub 0,40, „în verificare” (trimise la moderator) între 0,40 și 0,75, restul peste 0,75.
+ */
+function confidenceFor(status: ReportStatus, r: number): number {
+  if (status === 'respins') return 0.1 + r * 0.29
+  if (status === 'in_verificare') return 0.4 + r * 0.34
+  return 0.75 + r * 0.24
+}
+
 export function createMockReports(count = 30): StoredReport[] {
   const rand = rng(2026)
   return Array.from({ length: count }, (_, i) => {
@@ -78,10 +126,11 @@ export function createMockReports(count = 30): StoredReport[] {
       // zona urbană a Craiovei, aproximativ
       lat: 44.3 + rand() * 0.036,
       lng: 23.77 + rand() * 0.06,
+      address: ADDRESSES[i] ? { street: ADDRESSES[i][0], area: ADDRESSES[i][1] } : null,
       description: DESCRIPTIONS[Math.floor(rand() * DESCRIPTIONS.length)],
       photoUrl: `/mock/groapa-${(i % 6) + 1}.jpg`,
       status,
-      confidence: status === 'respins' ? 0.1 + rand() * 0.25 : 0.55 + rand() * 0.44,
+      confidence: confidenceFor(status, rand()),
       createdAt: history[0].at,
       statusHistory: history,
     }

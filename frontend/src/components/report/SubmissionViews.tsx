@@ -1,6 +1,7 @@
 import { motion } from 'motion/react'
 import { Clock3, ImageOff, WifiOff } from 'lucide-react'
 import type { ReactNode, Ref } from 'react'
+import { BOUNCY } from '@/lib/motion'
 
 /*
   Ecranele care înlocuiesc formularul după apăsarea pe „Trimite”:
@@ -86,7 +87,7 @@ export function OutcomeView({ outcome, primary, secondary }: { outcome: Outcome;
         <motion.div
           initial={{ scale: 0.6, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: 'spring', stiffness: 320, damping: 22, delay: 0.05 }}
+          transition={{ ...BOUNCY, delay: 0.05 }}
           className={`grid size-16 place-items-center rounded-full ${o.tint}`}
         >
           {o.icon}
@@ -107,7 +108,7 @@ export function OutcomeView({ outcome, primary, secondary }: { outcome: Outcome;
           <button
             type="button"
             onClick={secondary.onClick}
-            className="h-12 w-full rounded-full font-semibold transition-colors hover:bg-(--field)"
+            className="h-12 w-full rounded-full font-semibold transition-colors hover:bg-(--hover-wash)"
           >
             {secondary.label}
           </button>

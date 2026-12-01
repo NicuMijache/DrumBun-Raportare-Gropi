@@ -8,6 +8,7 @@ import { StatusDot } from '@/components/StatusDot'
 import { distanceMeters, formatDistance, type LatLng } from '@/lib/geo'
 import { pluralRo } from '@/lib/plural'
 import { STATUS_META } from '@/lib/status'
+import { SMOOTH } from '@/lib/motion'
 
 /** Sub această distanță presupunem că poate fi aceeași groapă. */
 export const DUPLICATE_RADIUS_M = 30
@@ -38,7 +39,7 @@ export function DuplicateCard({ pin, dismissed, onDismiss, onConfirmed }: Props)
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: 'auto' }}
           exit={{ opacity: 0, height: 0 }}
-          transition={{ type: 'spring', stiffness: 260, damping: 30 }}
+          transition={SMOOTH}
           className="overflow-hidden"
         >
           <Suggestion report={match} pin={pin} onDismiss={() => onDismiss(match.id)} onConfirmed={onConfirmed} />
@@ -104,13 +105,13 @@ function Suggestion({
           <button
             type="button"
             onClick={onDismiss}
-            className="h-11 flex-1 rounded-full border border-(--field-border) text-sm font-bold hover:bg-(--field)"
+            className="h-11 flex-1 rounded-full border border-(--field-border) text-sm font-bold hover:bg-(--hover-wash)"
           >
             Nu, e alta
           </button>
         </div>
       ) : (
-        <button type="button" onClick={onDismiss} className="mt-3 h-11 w-full rounded-full border border-(--field-border) text-sm font-bold hover:bg-(--field)">
+        <button type="button" onClick={onDismiss} className="mt-3 h-11 w-full rounded-full border border-(--field-border) text-sm font-bold hover:bg-(--hover-wash)">
           {report.status === 'reparat' ? 'A reapărut, o raportez din nou' : 'Continui oricum'}
         </button>
       )}

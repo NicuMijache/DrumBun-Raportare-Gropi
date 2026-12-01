@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { config } from '@/lib/config'
 import type { LatLng } from '@/lib/geo'
+import type { Address } from './types'
 
 /*
   Geocodare inversă: coordonatele pinului → numele străzii („Calea Unirii 12, Craiova”).
@@ -14,12 +15,8 @@ import type { LatLng } from '@/lib/geo'
   adresa serviciului se schimbă din VITE_GEOCODER_URL.
 */
 
-export interface Place {
-  /** Strada (cu număr, dacă există), ex. „Calea Unirii 12”. null dacă pinul nu e lângă o stradă. */
-  street: string | null
-  /** Cartier / localitate, ex. „Centru, Craiova”. */
-  area: string | null
-}
+/** Un loc de pe hartă: strada și zona (aceeași formă ca adresa din raport). */
+export type Place = Address
 
 interface NominatimAddress {
   road?: string
@@ -36,7 +33,7 @@ interface NominatimAddress {
 
 const round = (n: number) => Math.round(n * 10_000) / 10_000
 
-async function reverseGeocode(lat: number, lng: number, signal: AbortSignal): Promise<Place> {
+export async function reverseGeocode(lat: number, lng: number, signal?: AbortSignal): Promise<Place> {
   const url = `${config.geocoderUrl}/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=ro&lat=${lat}&lon=${lng}`
   const res = await fetch(url, { signal })
   if (!res.ok) throw new Error(`Geocodarea a eșuat (${res.status}).`)

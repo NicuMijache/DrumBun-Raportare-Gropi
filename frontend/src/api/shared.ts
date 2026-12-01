@@ -2,12 +2,15 @@ import type {
   BBox,
   ConfirmationState,
   ChangePasswordInput,
+  ChangeStatusInput,
   CreateReportInput,
   LoginInput,
+  ModerationReport,
   ProfileInput,
   RegisterInput,
   Report,
   ReportFeatureCollection,
+  ReportStatus,
   User,
 } from './types'
 
@@ -22,6 +25,11 @@ export interface Api {
   getNearby(lat: number, lng: number, radiusM: number): Promise<Report[]>
   confirmReport(id: string): Promise<ConfirmationState>
   unconfirmReport(id: string): Promise<ConfirmationState>
+  // moderare (doar moderatori)
+  /** Toate rapoartele (opțional doar cu un status), cele mai prioritare primele. */
+  getModerationReports(status?: ReportStatus): Promise<ModerationReport[]>
+  /** Schimbă statusul unui raport, cu o notă opțională care rămâne în istoric. */
+  changeStatus(id: string, input: ChangeStatusInput): Promise<Report>
   // cont
   /** Utilizatorul logat, sau null dacă nu e nimeni logat. */
   getMe(): Promise<User | null>

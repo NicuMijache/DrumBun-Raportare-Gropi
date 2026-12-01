@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { ImagePlus, LoaderCircle, RefreshCw, Trash2 } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
 import { PhotoError, preparePhoto, type PreparedPhoto } from '@/lib/image'
+import { SNAPPY } from '@/lib/motion'
 
 interface Props {
   photo: PreparedPhoto | null
@@ -60,7 +61,7 @@ export function PhotoPicker({ photo, onChange }: Props) {
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+            transition={SNAPPY}
             className="relative overflow-hidden rounded-2xl bg-(--field)"
           >
             <img src={photo.previewUrl} alt="Poza aleasă pentru raport" className="max-h-64 w-full object-cover" />

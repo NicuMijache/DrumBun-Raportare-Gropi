@@ -1,44 +1,39 @@
 import { motion } from 'motion/react'
 import { X } from 'lucide-react'
-import { useEffect, useId } from 'react'
+import { useId } from 'react'
 import { IconButton } from '@/components/IconButton'
-import { PANEL_CLASS, PANEL_WIDTH } from '@/components/panel'
+import { SidePanel } from '@/components/SidePanel'
 import { StatusDot } from '@/components/StatusDot'
+import { SNAPPY } from '@/lib/motion'
 import { formatDate, STATUS_META } from '@/lib/status'
 import type { SelectedReport } from '@/map/MapView'
 import { ImpactBlock } from './ImpactBlock'
+import { LocationBlock } from './LocationBlock'
 
-// Spring „moale”, fără rebound: panoul alunecă și se oprește lin.
-const slide = { type: 'spring', stiffness: 210, damping: 30, mass: 0.9 } as const
+// Fiecare bloc din panou intră puțin din stânga, unul după altul (eșalonat).
 const item = {
   hidden: { opacity: 0, x: -14 },
-  shown: { opacity: 1, x: 0, transition: { type: 'spring', stiffness: 260, damping: 30 } },
+  shown: { opacity: 1, x: 0, transition: SNAPPY },
 } as const
 
 /**
  * Cardul de detaliu al unui raport. Alunecă din stânga (markerul rămâne pe hartă, evidențiat),
- * iar conținutul apare eșalonat: poza, apoi statusul, descrierea și istoricul.
+ * iar conținutul apare eșalonat: poza, apoi statusul, locația, descrierea și istoricul.
  * Se animă doar transform și opacity, deci rămâne fluid și pe dispozitive modeste.
  */
-export function ReportDetail({ report, onClose }: { report: SelectedReport; onClose: () => void }) {
+interface Props {
+  report: SelectedReport
+  onClose: () => void
+  /** „Pe hartă”: centrează harta pe groapă, lângă panou. */
+  onShowOnMap: (r: SelectedReport) => void
+}
+
+export function ReportDetail({ report, onClose, onShowOnMap }: Props) {
   const titleId = useId()
   const meta = STATUS_META[report.status]
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('dialog[open]') && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-
   return (
-    <motion.aside
-      aria-labelledby={titleId}
-      className={PANEL_CLASS}
-      initial={{ x: -PANEL_WIDTH - 40, opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
-      exit={{ x: -PANEL_WIDTH - 40, opacity: 0, transition: { type: 'spring', stiffness: 260, damping: 34 } }}
-      transition={slide}
-    >
+    <SidePanel labelledBy={titleId} onClose={onClose}>
       <motion.div
         className="flex min-h-0 flex-1 flex-col overflow-y-auto"
         initial="hidden"
@@ -59,6 +54,10 @@ export function ReportDetail({ report, onClose }: { report: SelectedReport; onCl
               {meta.label}
             </h2>
             <span className="text-sm text-(--text-muted)">{formatDate(report.createdAt)}</span>
+          </motion.div>
+
+          <motion.div variants={item}>
+            <LocationBlock address={report.address} at={report} onShowOnMap={() => onShowOnMap(report)} />
           </motion.div>
 
           <motion.p variants={item} className="text-[15px] leading-relaxed">
@@ -100,6 +99,6 @@ export function ReportDetail({ report, onClose }: { report: SelectedReport; onCl
           </motion.div>
         </div>
       </motion.div>
-    </motion.aside>
+    </SidePanel>
   )
 }

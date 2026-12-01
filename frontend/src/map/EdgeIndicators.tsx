@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import type { BBox, ReportFeature, ReportStatus } from '@/api/types'
 import { StatusDot } from '@/components/StatusDot'
 import { directionName, distanceMeters, formatDistance, inBBox, type LatLng } from '@/lib/geo'
+import { press, SNAPPY } from '@/lib/motion'
 
 /*
   Indicatori pe marginea ecranului pentru gropile din apropiere care nu se văd acum.
@@ -171,9 +172,8 @@ export function EdgeIndicators({ features, center, view, project, leftInset, hid
                 initial={{ opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.8 }}
-                transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-                whileHover={{ scale: 1.06 }}
-                whileTap={{ scale: 0.94 }}
+                transition={SNAPPY}
+                {...press}
                 className="glass pointer-events-auto absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full py-1 pr-2.5 pl-1"
                 style={{ left: ind.x, top: ind.y }}
               >

@@ -3,8 +3,8 @@
 > Numele aplicației: **Drum Bun** (repository `drum-bun`). Prima versiune rulează pentru Craiova.
 
 > **Document viu.** Se actualizează la fiecare schimbare care atinge backend-ul: contract API,
-> reguli de business, model de date, autentificare. Ultima actualizare: **2026-11-24**
-> (confirmări „Am văzut-o și eu”, căutare de gropi apropiate).
+> reguli de business, model de date, autentificare. Ultima actualizare: **2026-12-01**
+> (adresa gropii în raport; moderare: rolul Moderator, prioritatea, schimbarea statusului).
 >
 > Sursa de adevăr pentru tipuri rămâne `frontend/src/api/types.ts`; mock-ul din
 > `frontend/src/api/mock/` arată exact comportamentul așteptat de la server.
@@ -47,7 +47,8 @@ backend real cu `VITE_USE_MOCK=false`.
 - **Google:** login extern prin Identity; după primul login, `firstName/lastName` pot veni de la Google,
   dar `city` e `null`, iar frontend-ul cere completarea profilului. Conturile Google nu au parolă
   (`hasPassword = false`).
-- **Roluri:** `Moderator` (panoul de moderator e în afara scopului deocamdată, dar datele sunt pregătite).
+- **Roluri:** `Moderator` (rol Identity). `User.isModerator = true` pentru moderatori; rutele
+  `/api/moderation/*` au `[Authorize(Roles = "Moderator")]` → 403 `NotModerator` pentru ceilalți.
 
 ## 4. Statusuri și decizia automată
 
@@ -62,7 +63,21 @@ in_verificare → verificat → in_reparatie → reparat
   - `0.40 ≤ confidence < 0.75` → **`in_verificare`** (merge la moderator);
   - `confidence < 0.40` → **`respins`**.
   Pragurile sunt cele din mock (`APPROVE_AT`, `REJECT_BELOW`); se pot muta în configurare.
-- Rapoartele `respins` nu apar pe hartă (doar în „Rapoartele mele”).
+- Rapoartele `respins` nu apar pe hartă (doar în „Rapoartele mele” și la moderator).
+
+**Schimbările de status făcute de moderator** (adăugat 2026-12-01; sursa: `STATUS_TRANSITIONS` din `types.ts`):
+
+| Din | În |
+|---|---|
+| `in_verificare` | `verificat`, `respins` |
+| `verificat` | `in_reparatie`, `respins` |
+| `in_reparatie` | `reparat` |
+| `reparat` | – (final) |
+| `respins` | `verificat` (anulează o respingere greșită a detectorului) |
+
+Orice altă trecere → 409 `InvalidTransition`. Fiecare schimbare adaugă o intrare în `statusHistory`,
+cu nota opțională a moderatorului (max. 300 de caractere). Cine a schimbat statusul se salvează pe server,
+dar nu se trimite în răspuns.
 
 ## 5. Contractul API
 
@@ -75,16 +90,22 @@ numele codurilor, nu textul.
 ```ts
 type ReportStatus = "in_verificare" | "verificat" | "in_reparatie" | "reparat" | "respins";
 
+interface Address {
+  street: string | null;        // ex. „Strada Olteț 7”; null dacă punctul nu e lângă o stradă
+  area: string | null;          // cartier / localitate, ex. „Centru, Craiova”
+}
+
 interface Report {
   id: string;
   lat: number;
   lng: number;
+  address: Address | null;      // completată de server la creare; null dacă geocodarea a eșuat
   description: string | null;   // max 500 caractere
   photoUrl: string;
   status: ReportStatus;
   confidence: number | null;    // scorul detectorului, 0..1
   createdAt: string;            // ISO 8601
-  statusHistory: { status: ReportStatus; at: string }[];
+  statusHistory: { status: ReportStatus; at: string; note?: string | null }[];  // note = nota moderatorului
   confirmations: number;        // câți utilizatori (în afară de autor) au confirmat
   confirmedByMe: boolean;       // calculat pentru utilizatorul care face cererea
   isMine: boolean;              // calculat pentru utilizatorul care face cererea
@@ -99,7 +120,14 @@ interface User {
   lastName: string | null;
   city: string | null;
   hasPassword: boolean;         // false = cont doar prin Google
+  isModerator: boolean;         // are rolul Moderator
 }
+
+interface ModerationReport extends Report {
+  priority: number;             // 0–100, calculat de server la fiecare cerere (vezi „Prioritatea”)
+}
+
+interface ChangeStatusInput { status: ReportStatus; note?: string; }   // note: max. 300 caractere
 ```
 
 Autorul unui raport (`AuthorId`) **nu** se trimite niciodată; frontend-ul primește doar `isMine`.
@@ -115,6 +143,13 @@ Autorul unui raport (`AuthorId`) **nu** se trimite niciodată; frontend-ul prime
 | GET | `/api/reports/nearby?lat=&lng=&radius=30` | `Report[]` la cel mult `radius` metri, **cele mai apropiate primele**, fără cele respinse |
 | POST | `/api/reports/{id}/confirm` | `ConfirmationState`; 403 `OwnReport`, 409 `StatusNotConfirmable`, 404 |
 | DELETE | `/api/reports/{id}/confirm` | `ConfirmationState` (idempotent) |
+
+### Moderare (doar rolul `Moderator`; altfel 403 `NotModerator`)
+
+| Metodă | Ruta | Răspuns / note |
+|---|---|---|
+| GET | `/api/moderation/reports?status=` | `ModerationReport[]`: toate rapoartele (inclusiv respinse), opțional doar cu un status; sortate după `priority` descrescător, apoi cele mai noi primele |
+| POST | `/api/moderation/reports/{id}/status` | corp `ChangeStatusInput` → `Report`; 409 `InvalidTransition`, 404 |
 
 ### Cont
 
@@ -138,6 +173,15 @@ Autorul unui raport (`AuthorId`) **nu** se trimite niciodată; frontend-ul prime
 - `confirmations` = impactul; moderatorul își va sorta lista după el.
 - Nu cerem ca utilizatorul să fie fizic lângă groapă (decizie conștientă; se poate adăuga ulterior).
 
+**Prioritatea pentru moderator** — decisă 2026-12-01
+- `priority = round(50 × confidence + 50 × min(confirmations, 20) / 20)`, între 0 și 100
+  (`confidence = null` contează 0). Implementarea de referință: `frontend/src/lib/priority.ts`.
+- Se calculează la fiecare cerere, nu se salvează: confirmările se schimbă des.
+- `confidence` = cât de sigur e YOLO că în poză e o groapă, **nu** cât de mare e groapa.
+- **Respins:** o „gravitate” calculată din suprafața gropilor în poză. Mărimea din poză depinde de
+  perspectivă (cât de aproape e făcută poza), deci nu e o măsură corectă.
+- Plafonul de 20 de confirmări: o groapă foarte populară nu le acoperă complet pe cele noi, sigure.
+
 **Gropi duplicate**
 - La raportare, după ce utilizatorul pune pinul, frontend-ul cere `/nearby` cu raza de **30 m**.
   Dacă există o groapă, îi propune „E aceeași? Da, o confirm” în loc de un raport nou.
@@ -146,6 +190,14 @@ Autorul unui raport (`AuthorId`) **nu** se trimite niciodată; frontend-ul prime
 **Poze**
 - Frontend-ul trimite JPEG redimensionat la latura mare de 1600 px, fără metadate EXIF.
 - HEIC nu e acceptat de frontend. Serverul ar trebui să valideze tipul și dimensiunea (ex. max. 5 MB).
+
+**Adresa gropii (`address`)** — adăugată 2026-12-01
+- La `POST /api/reports`, serverul află adresa din coordonate (geocodare inversă, prin proxy-ul cu cache de
+  mai jos) și o **salvează în raport**, o singură dată. Nu se recalculează la fiecare citire.
+- Motiv: panoul de detaliu și viitorul panou de moderator afișează adresa pentru multe rapoarte odată;
+  Nominatim permite o singură cerere pe secundă, deci nu se poate cere pentru fiecare raport afișat.
+- Dacă geocodarea eșuează, raportul se creează oricum, cu `address = null` (frontend-ul arată coordonatele).
+- Răspunsul folosește aceleași câmpuri ca Nominatim, prelucrate: `street` = drum + număr, `area` = cartier, oraș.
 
 **Geocodare inversă (numele străzii)**
 - Acum frontend-ul cheamă direct **Nominatim** (OpenStreetMap), cu debounce 0,6 s și coordonate rotunjite la ~11 m.
@@ -162,6 +214,8 @@ Reports
   Id               uuid PK
   AuthorId         FK → AspNetUsers
   Location         geography(Point, 4326)   -- index GiST
+  AddressStreet    varchar null             -- din geocodare, la creare
+  AddressArea      varchar null
   Description      varchar(500) null
   PhotoPath        text
   Status           varchar / enum
@@ -170,6 +224,8 @@ Reports
 
 ReportStatusHistory
   ReportId FK, Status, At                   -- sursa pentru statusHistory
+  Note varchar(300) null                    -- nota moderatorului
+  ChangedById FK → AspNetUsers null         -- moderatorul (null = decizia automată); nu se trimite
 
 ReportConfirmations
   ReportId FK, UserId FK, CreatedAt
@@ -192,6 +248,9 @@ Interogări PostGIS utile:
 | 2026-11-24 | Confirmări „Am văzut-o și eu” (impact), reguli OwnReport / StatusNotConfirmable |
 | 2026-11-24 | Căutare de gropi apropiate (`/nearby`, 30 m) pentru a evita duplicatele |
 | 2026-11-24 | Numele străzii din Nominatim; de mutat în spatele unui proxy din backend |
+| 2026-12-01 | Adresa gropii (`address`) salvată în raport la creare, afișată în detaliu (secțiunea „Locație”) |
+| 2026-12-01 | Moderare: `User.isModerator`, `GET /api/moderation/reports`, `POST .../status` cu notă, tranzițiile permise |
+| 2026-12-01 | Prioritate = 50 × încredere + 50 × min(confirmări, 20)/20; „gravitatea” din suprafața gropii, respinsă (perspectivă) |
 
 ## 9. De făcut în backend (lista de pornire)
 
@@ -201,5 +260,7 @@ Interogări PostGIS utile:
 - [ ] Upload poză (stocare locală / blob), validare tip și mărime.
 - [ ] Client HTTP către ml-service; praguri 0,75 / 0,40 din configurare.
 - [ ] Tabelele de status și confirmări; `confirmedByMe` / `isMine` calculate per utilizator.
-- [ ] Proxy de geocodare cu cache.
-- [ ] (mai târziu) Rol Moderator + listă sortată după impact.
+- [ ] Proxy de geocodare cu cache; folosit și la `POST /api/reports` pentru `address`.
+- [ ] Rol Moderator (seed: un cont de moderator) + `isModerator` în `User`.
+- [ ] `GET /api/moderation/reports` (prioritatea calculată în SQL sau în C#) și `POST .../status` cu
+      verificarea tranzițiilor și nota în `ReportStatusHistory`.

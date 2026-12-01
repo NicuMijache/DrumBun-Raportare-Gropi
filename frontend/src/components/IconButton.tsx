@@ -10,7 +10,7 @@ export function IconButton({ label, className = '', children, ...rest }: Props) 
       aria-label={label}
       title={label}
       whileTap={{ scale: 0.92 }}
-      className={`grid size-11 place-items-center rounded-full text-(--text) transition-colors hover:bg-(--field) ${className}`}
+      className={`grid size-11 place-items-center rounded-full text-(--text) transition-colors hover:bg-(--hover-wash) ${className}`}
       {...rest}
     >
       {children}

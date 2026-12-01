@@ -18,8 +18,11 @@ export interface MapViewHandle {
   /** Mută harta lin pe un punct, fără să schimbe zoom-ul (folosit de indicatorii de pe margine). */
   panTo(p: LatLng): void
   getCenter(): LatLng
-  /** Centrează un punct în zona hărții rămasă liberă la dreapta unui panou de `leftInset` px. */
-  showPoint(p: LatLng, leftInset: number): void
+  /**
+   * Centrează un punct în zona hărții rămasă liberă lângă panouri: `leftInset` px acoperiți în stânga
+   * (panoul de pe harta principală), `rightInset` px în dreapta (detaliul din ecranul de moderare).
+   */
+  showPoint(p: LatLng, leftInset: number, rightInset?: number): void
   /** Mută harta doar dacă punctul ar sta sub panoul din stânga sau în afara ecranului (fără zoom). */
   reveal(p: LatLng, leftInset: number): void
   /** Anulează spațiul rezervat panoului (la închiderea lui). */
@@ -49,6 +52,8 @@ interface Props {
   onEmptyClick?: () => void
   /** Pinul nu mai poate fi mutat (după ce utilizatorul a confirmat locul gropii). */
   pinLocked?: boolean
+  /** Arată și rapoartele respinse (doar în dashboard-ul moderatorului; cetățenii nu le văd pe hartă). */
+  showRejected?: boolean
   /** Comenzi pentru hartă din exterior (butoanele de zoom, „Locația mea”). */
   ref?: Ref<MapViewHandle>
 }
@@ -64,6 +69,7 @@ export function MapView({
   pin,
   onPinChange,
   pinLocked = false,
+  showRejected = false,
   onEmptyClick,
   ref,
 }: Props) {
@@ -80,13 +86,13 @@ export function MapView({
       const c = mapRef.current!.getCenter()
       return { lat: c.lat, lng: c.lng }
     },
-    showPoint: (p, leftInset) => {
+    showPoint: (p, leftInset, rightInset = 0) => {
       const map = mapRef.current
       if (!map) return
       map.easeTo({
         center: [p.lng, p.lat],
         zoom: Math.max(map.getZoom(), 16),
-        padding: { left: leftInset, top: 0, right: 0, bottom: 0 },
+        padding: { left: leftInset, top: 0, right: rightInset, bottom: 0 },
         duration: 700,
       })
     },
@@ -150,8 +156,11 @@ export function MapView({
     })
   }, [])
 
-  // Rapoartele respinse nu apar pe hartă (doar în detaliu).
-  const visible = useMemo(() => features.filter((f) => f.properties.status !== 'respins'), [features])
+  // Pe harta cetățenilor rapoartele respinse nu apar (doar în „Rapoartele mele”); moderatorul le vede.
+  const visible = useMemo(
+    () => (showRejected ? features : features.filter((f) => f.properties.status !== 'respins')),
+    [features, showRejected],
+  )
   const { clusters, index } = useClusters(visible, view.bounds, view.zoom)
 
   return (

@@ -4,9 +4,10 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useCreateReport } from '@/api/queries'
 import type { Report } from '@/api/types'
 import { IconButton } from '@/components/IconButton'
-import { PANEL_CLASS, PANEL_WIDTH } from '@/components/panel'
+import { SidePanel } from '@/components/SidePanel'
 import type { LatLng } from '@/lib/geo'
 import type { PreparedPhoto } from '@/lib/image'
+import { SNAPPY } from '@/lib/motion'
 import { ReportForm, type Step } from './ReportForm'
 import { CheckingView, OutcomeView } from './SubmissionViews'
 
@@ -22,12 +23,12 @@ interface Props {
   onPinLockChange: (locked: boolean) => void
 }
 
-const spring = { type: 'spring', stiffness: 320, damping: 34 } as const
+// Trecerea între etape (formular → „Se verifică…” → rezultat): conținutul nou vine din dreapta.
 const swap = {
   initial: { opacity: 0, x: 24 },
   animate: { opacity: 1, x: 0 },
   exit: { opacity: 0, x: -24 },
-  transition: spring,
+  transition: SNAPPY,
 }
 
 /**
@@ -43,13 +44,8 @@ export function ReportPanel({ pin, onMovePin, onClose, onApproved, onConfirmedEx
   const headingRef = useRef<HTMLHeadingElement>(null)
   const photoRef = useRef<HTMLDivElement>(null)
 
-  // Focus pe titlu la deschidere (pentru tastatură / cititoare de ecran), Esc închide.
-  useEffect(() => {
-    headingRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('dialog[open]') && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  // Focus pe titlu la deschidere (pentru tastatură / cititoare de ecran).
+  useEffect(() => headingRef.current?.focus(), [])
 
   // Eliberăm memoria ocupată de previzualizare când poza se schimbă sau panoul se închide.
   useEffect(
@@ -92,20 +88,12 @@ export function ReportPanel({ pin, onMovePin, onClose, onApproved, onConfirmedEx
   useEffect(() => () => onPinLockChange(false), [onPinLockChange])
 
   return (
-    <motion.aside
-      aria-labelledby={titleId}
-      initial={{ x: -PANEL_WIDTH - 32, opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
-      exit={{ x: -PANEL_WIDTH - 32, opacity: 0 }}
-      transition={spring}
-      className={PANEL_CLASS}
-    >
+    <SidePanel labelledBy={titleId} onClose={onClose}>
       <header className="flex items-start justify-between gap-2 p-5 pb-3">
         <div>
           <h2 ref={headingRef} id={titleId} tabIndex={-1} className="text-xl font-bold tracking-tight outline-none">
             Raportează o groapă
           </h2>
-
         </div>
         <IconButton label="Închide" onClick={onClose} className="-mt-1 -mr-2">
           <X className="size-5" aria-hidden />
@@ -146,6 +134,6 @@ export function ReportPanel({ pin, onMovePin, onClose, onApproved, onConfirmedEx
           )}
         </motion.div>
       </AnimatePresence>
-    </motion.aside>
+    </SidePanel>
   )
 }
