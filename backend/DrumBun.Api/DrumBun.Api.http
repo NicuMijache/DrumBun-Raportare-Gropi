@@ -1,0 +1,6 @@
+@DrumBun.Api_HostAddress = http://localhost:5000
+
+# Răspunde „Healthy” dacă API-ul rulează și ajunge la baza de date.
+GET {{DrumBun.Api_HostAddress}}/api/health
+
+###

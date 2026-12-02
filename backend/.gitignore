@@ -1,0 +1,12 @@
+# bin/, obj/, *.user și secretele sunt deja ignorate din .gitignore-ul de la rădăcină.
+
+# Visual Studio / Rider
+.vs/
+*.suo
+
+# Rezultatele testelor și ale acoperirii (coverlet)
+TestResults/
+coverage*.xml
+
+# Pozele încărcate de utilizatori (se creează la rulare, nu fac parte din cod)
+DrumBun.Api/photos/

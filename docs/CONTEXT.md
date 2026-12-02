@@ -3,8 +3,9 @@
 > Numele aplicației: **Drum Bun** (repository `drum-bun`). Prima versiune rulează pentru Craiova.
 
 > **Document viu.** Se actualizează la fiecare schimbare care atinge backend-ul: contract API,
-> reguli de business, model de date, autentificare. Ultima actualizare: **2026-12-01**
-> (adresa gropii în raport; moderare: rolul Moderator, prioritatea, schimbarea statusului).
+> reguli de business, model de date, autentificare. Ultima actualizare: **2026-12-02**
+> (deciziile pentru backend: .NET 10 + Controllers, PostgreSQL local + PostGIS fără Docker; nota moderatorului
+> vizibilă doar autorului și moderatorilor; pozele la `/api/photos`). Planul pe pași: `docs/HANDOFF-backend.md`.
 >
 > Sursa de adevăr pentru tipuri rămâne `frontend/src/api/types.ts`; mock-ul din
 > `frontend/src/api/mock/` arată exact comportamentul așteptat de la server.
@@ -26,7 +27,7 @@ Platforma e demonstrativă, neoficială (nu e o sesizare către primărie).
 | Folder | Tehnologie | Stare |
 |---|---|---|
 | `frontend/` | React 19 + TypeScript + Vite, Tailwind 4, Motion, MapLibre (react-map-gl), TanStack Query | **gata**, rulează pe mock |
-| `backend/` | ASP.NET Core Web API (.NET), ASP.NET Core Identity, PostgreSQL + PostGIS | de făcut |
+| `backend/` | ASP.NET Core Web API (.NET 10, Controllers), ASP.NET Core Identity, EF Core 10 + Npgsql + NetTopologySuite, PostgreSQL 18 + PostGIS 3.7 (local, fără Docker) | în lucru: baza și scheletul gata (plan: `docs/HANDOFF-backend.md`, pornire: `backend/README.md`) |
 | `ml-service/` | Python + FastAPI + YOLO | de făcut (există `gropi_colab.ipynb`, set de test în `gropi_test/`) |
 
 Fluxul: browser → backend (cookie de sesiune) → PostgreSQL/PostGIS; backend → ml-service (poza) → scor.
@@ -82,7 +83,8 @@ in_verificare → verificat → in_reparatie → reparat
 
 Orice altă trecere → 409 `InvalidTransition`. Fiecare schimbare adaugă o intrare în `statusHistory`,
 cu nota opțională a moderatorului (max. 300 de caractere). Cine a schimbat statusul se salvează pe server,
-dar nu se trimite în răspuns.
+dar nu se trimite în răspuns. **Nota o văd doar autorul raportului și moderatorii** (decis 2026-12-02); pentru
+ceilalți utilizatori, `note` vine `null`.
 
 ## 5. Contractul API
 
@@ -106,7 +108,7 @@ interface Report {
   lng: number;
   address: Address | null;      // completată de server la creare; null dacă geocodarea a eșuat
   description: string | null;   // max 500 caractere
-  photoUrl: string;
+  photoUrl: string;             // ex. „/api/photos/{guid}.jpg” (sub /api, ca să treacă prin proxy-ul Vite)
   status: ReportStatus;
   confidence: number | null;    // scorul detectorului, 0..1
   createdAt: string;            // ISO 8601
@@ -142,7 +144,7 @@ Autorul unui raport (`AuthorId`) **nu** se trimite niciodată; frontend-ul prime
 | Metodă | Ruta | Răspuns / note |
 |---|---|---|
 | GET | `/api/reports?bbox=minLng,minLat,maxLng,maxLat` | GeoJSON `FeatureCollection<Point>`; `properties` = `Report` fără `lat`/`lng` |
-| GET | `/api/reports/{id}` | `Report` (404 dacă nu există) |
+| GET | `/api/reports/{id}` | `Report` (404 dacă nu există; un raport **respins** îl văd doar autorul și moderatorii, altfel 404) |
 | POST | `/api/reports` | multipart: `photo` (JPEG ≤ 1600 px, fără EXIF), `lat`, `lng`, `description?` → `Report`; statusul spune rezultatul |
 | GET | `/api/reports/mine` | `Report[]` ale utilizatorului, cele mai noi primele, **inclusiv respinse** |
 | GET | `/api/reports/nearby?lat=&lng=&radius=30` | `Report[]` la cel mult `radius` metri, **cele mai apropiate primele**, fără cele respinse |
@@ -167,6 +169,12 @@ Autorul unui raport (`AuthorId`) **nu** se trimite niciodată; frontend-ul prime
 | PUT | `/api/auth/me` | `{ firstName, lastName, city }` | `User` |
 | POST | `/api/auth/password` | `{ currentPassword, newPassword }` | 204; 400 `PasswordMismatch` (parola actuală greșită) + codurile de parolă |
 | GET | `/api/auth/google?returnUrl=...` | – | redirect la Google și înapoi la `returnUrl`, logat |
+
+### Sănătate (fără login)
+
+| Metodă | Ruta | Răspuns |
+|---|---|---|
+| GET | `/api/health` | text `Healthy` (200) dacă API-ul rulează și ajunge la baza de date, altfel `Unhealthy` (503); nu expune date |
 
 ## 6. Reguli de business
 
@@ -257,13 +265,16 @@ Interogări PostGIS utile:
 | 2026-12-01 | Moderare: `User.isModerator`, `GET /api/moderation/reports`, `POST .../status` cu notă, tranzițiile permise |
 | 2026-12-01 | Prioritate = 50 × încredere + 50 × min(confirmări, 20)/20; „gravitatea” din suprafața gropii, respinsă (perspectivă) |
 | 2026-12-01 | Rapoartele respinse se șterg automat la 24 h după respingere; până atunci le vede autorul și moderatorul |
+| 2026-12-02 | Backend: .NET 10 + Controllers (SOLID/OOP), PostgreSQL 18 local + PostGIS 3.7 (fără Docker), EF Core 10 |
+| 2026-12-02 | Nota moderatorului: vizibilă doar autorului și moderatorilor; pozele servite la `/api/photos/...`; login Google la final |
+| 2026-12-02 | Baza: utilizatorul `drumbun` fără drepturi de administrator, bazele `drumbun` + `drumbun_test`, PostGIS instalat de `postgres` (`backend/database/setup.sql`); pachete 10.x (EF Core Npgsql 10.0.4), nu 11.x (cer .NET 11); `GET /api/health` |
 
 ## 9. De făcut în backend (lista de pornire)
 
 - [ ] Proiect ASP.NET Core + Identity (cookie) + EF Core cu PostgreSQL/PostGIS (NetTopologySuite).
 - [ ] Endpoint-urile din secțiunea 5, cu `[Authorize]`, cu aceleași coduri de eroare.
 - [ ] Login Google (extern) + redirect înapoi la frontend.
-- [ ] Upload poză (stocare locală / blob), validare tip și mărime.
+- [ ] Upload poză (stocare locală, servită la `/api/photos/...`), validare tip (JPEG / PNG / WebP) și mărime (max. 5 MB).
 - [ ] Client HTTP către ml-service; praguri 0,75 / 0,40 din configurare.
 - [ ] Tabelele de status și confirmări; `confirmedByMe` / `isMine` calculate per utilizator.
 - [ ] Proxy de geocodare cu cache; folosit și la `POST /api/reports` pentru `address`.
