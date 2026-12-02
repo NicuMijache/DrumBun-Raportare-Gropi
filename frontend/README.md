@@ -28,6 +28,8 @@ npm run dev                  # http://localhost:5173
 | `npm run build`   | verificare TypeScript + build de producție în `dist/` |
 | `npm run preview` | servește local build-ul din `dist/`                  |
 | `npm run lint`    | linting cu oxlint                                     |
+| `npm test`        | rulează testele (Vitest), o singură dată               |
+| `npm run test:watch` | testele, din nou la fiecare salvare de fișier      |
 
 ### Variabile de mediu (`.env.local`)
 
@@ -48,6 +50,26 @@ un cetățean și un moderator.
 **Ce scor dă mock-ul?** Cât nu există detectorul real, orice poză e aprobată (scor între 80% și 97%),
 ca să se vadă animația de publicare. Ca să testezi celelalte rezultate, setează `VITE_MOCK_SCORE=0.5`
 (trimis la moderator) sau `VITE_MOCK_SCORE=0.1` (respins).
+
+### Teste
+
+`npm test` rulează **47 de teste Vitest în sub o secundă**, fără browser. Fiecare fișier `*.test.ts` stă lângă
+codul pe care îl testează:
+
+| Fișier                     | Ce verifică                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------ |
+| `lib/priority.test.ts`     | formula priorității (50 × încredere + 50 × confirmări / 20), plafonul de 20, limitele |
+| `lib/geo.test.ts`          | distanța haversine (Craiova–București ≈ 184 km), dreptunghiurile, direcțiile, formatarea |
+| `lib/plural.test.ts`       | acordul în română: „1 confirmare”, „19 confirmări”, „20 de confirmări”, „101 confirmări” |
+| `lib/status.test.ts`       | ștergerea respinselor după 24 h, trecerile de status permise moderatorului             |
+| `lib/image.test.ts`        | validarea pozei: JPG / PNG / WebP acceptate, HEIC cu mesaj explicit, max. 25 MB       |
+| `map/mapStyle.test.ts`     | stilul hărții: ce straturi se recolorează, tenta caldă doar pe bulevarde, fără mutații |
+| `api/mock/mock.test.ts`    | regulile de business: 401 fără logare, OwnReport, StatusNotConfirmable, o confirmare de persoană, acces doar pentru moderator, InvalidTransition, nota în istoric, ștergerea după 24 h |
+
+Testele mock-ului descriu exact comportamentul cerut backend-ului (aceleași coduri de eroare), deci vor servi
+și ca listă de verificare când API-ul .NET va înlocui mock-ul. Mock-ul simulează întârzieri de rețea; în teste
+le „derulăm” instantaneu cu ceasul fals al Vitest (`vi.useFakeTimers`), iar fiecare test pornește cu date noi
+(`vi.resetModules`).
 
 ---
 
