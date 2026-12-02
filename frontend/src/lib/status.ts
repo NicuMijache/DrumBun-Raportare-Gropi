@@ -1,5 +1,6 @@
 import { BadgeCheck, CircleCheckBig, CircleX, Clock3, Construction, type LucideIcon } from 'lucide-react'
-import type { ReportStatus } from '@/api/types'
+import { REJECTED_TTL_HOURS, type Report, type ReportStatus } from '@/api/types'
+import { pluralRo } from './plural'
 
 interface StatusMeta {
   label: string
@@ -30,4 +31,21 @@ export const MAP_STATUSES: ReportStatus[] = ['in_verificare', 'verificat', 'in_r
 
 export function formatDate(iso: string): string {
   return new Intl.DateTimeFormat('ro-RO', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso))
+}
+
+const HOUR_MS = 3_600_000
+
+/** Momentul în care un raport respins va fi șters automat (24 h după respingere); null dacă nu e respins. */
+export function deletionTime(r: Pick<Report, 'status' | 'statusHistory'>): Date | null {
+  if (r.status !== 'respins') return null
+  const rejected = r.statusHistory.findLast((h) => h.status === 'respins')
+  return rejected ? new Date(Date.parse(rejected.at) + REJECTED_TTL_HOURS * HOUR_MS) : null
+}
+
+/** „Se șterge automat în 5 ore” (pentru autorul unui raport respins). */
+export function deletionLabel(r: Pick<Report, 'status' | 'statusHistory'>): string {
+  const t = deletionTime(r)
+  if (!t) return ''
+  const hours = Math.ceil((t.getTime() - Date.now()) / HOUR_MS)
+  return hours <= 1 ? 'Se șterge automat în mai puțin de o oră' : `Se șterge automat în ${pluralRo(hours, 'oră', 'ore')}`
 }

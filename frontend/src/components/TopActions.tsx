@@ -1,12 +1,13 @@
 import { LayoutDashboard, Moon, Sun, UserRound } from 'lucide-react'
 import type { User } from '@/api/types'
 import { useLiquidGlass } from '@/hooks/useLiquidGlass'
-import type { Theme } from '@/hooks/useTheme'
+import { centerOf, type Theme, type ThemeOrigin } from '@/hooks/useTheme'
 import { IconButton } from './IconButton'
 
 interface Props {
   theme: Theme
-  onToggleTheme: () => void
+  /** Schimbă tema; `origin` = centrul butonului, de unde pornește cercul tranziției. */
+  onToggleTheme: (origin?: ThemeOrigin) => void
   user: User | null
   onOpenAccount: () => void
   /** Doar pentru moderatori: deschide dashboard-ul de moderare. */
@@ -28,7 +29,7 @@ export function TopActions({ theme, onToggleTheme, user, onOpenAccount, onOpenDa
           Dashboard
         </button>
       )}
-      <IconButton label={theme === 'dark' ? 'Treci la tema luminoasă' : 'Treci la tema întunecată'} onClick={onToggleTheme}>
+      <IconButton label={theme === 'dark' ? 'Treci la tema luminoasă' : 'Treci la tema întunecată'} onClick={(e) => onToggleTheme(centerOf(e.currentTarget))}>
         {theme === 'dark' ? <Sun className="size-5" aria-hidden /> : <Moon className="size-5" aria-hidden />}
       </IconButton>
       <IconButton label={user ? 'Contul meu' : 'Intră în cont'} onClick={onOpenAccount} aria-haspopup="dialog">

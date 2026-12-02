@@ -165,6 +165,56 @@ body {
   }
 }
 
+/*
+  Bara de timp a mesajelor temporare (<Notice timed>): se golește de la dreapta la stânga în durata
+  dată din componentă; la final, evenimentul animationend închide mesajul. Cât stai cu mouse-ul
+  (sau cu focusul de la tastatură) pe mesaj, animația se oprește, deci ai timp să-l citești.
+*/
+@keyframes notice-timer {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+.notice-timer {
+  transform-origin: left;
+  animation-name: notice-timer;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+.notice:hover .notice-timer,
+.notice:focus-within .notice-timer {
+  animation-play-state: paused;
+}
+
+/* Linia de încărcare de sus: o bucată de linie care trece de la stânga la dreapta, la nesfârșit. */
+@keyframes loading-bar {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+.loading-bar {
+  animation: loading-bar 1.3s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-bar { animation: none; width: 100%; opacity: 0.6; }
+}
+
+/*
+  Tranziția la schimbarea temei (View Transitions API, vezi useTheme): browserul pune „poza” ecranului
+  vechi sub cea nouă; noi dezvăluim ecranul nou printr-un cerc care crește din butonul apăsat
+  (--vt-x / --vt-y = centrul butonului, --vt-r = distanța până la cel mai îndepărtat colț).
+*/
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  animation: theme-reveal 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes theme-reveal {
+  from { clip-path: circle(0 at var(--vt-x, 100%) var(--vt-y, 0)); }
+  to { clip-path: circle(var(--vt-r, 150vmax) at var(--vt-x, 100%) var(--vt-y, 0)); }
+}
+
 /* Focus vizibil doar la navigarea cu tastatura */
 :focus-visible {
   outline: 2px solid var(--accent);

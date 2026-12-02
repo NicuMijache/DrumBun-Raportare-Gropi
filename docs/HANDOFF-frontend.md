@@ -25,7 +25,7 @@ de făcut), `ml-service/` (FastAPI + YOLO, de făcut). GitHub: `NicuMijache/Drum
   română unde logica nu e evidentă, fără dependențe inutile.
 - **Înainte de orice alegere vizuală: 2–3 variante + întrebare** (preview cu widget sau capturi). Autorul
   vrea să aleagă el aspectul.
-- La final de lucru: `npm run build` + `npm run lint` în `frontend/`, apoi verificare în browser.
+- La final de lucru: `npm run build` + `npm run lint` + `npm test` în `frontend/`, apoi verificare în browser.
 - **`docs/CONTEXT.md` se actualizează** la orice schimbare de contract API / reguli / model de date.
 - Explică pe scurt, în română, ce ai făcut și de ce după fiecare etapă.
 
@@ -88,14 +88,19 @@ NearbyCard, Notice, IconButton, StatusDot, FlyingMarker, panel.ts) · `lib/` (co
 3. **Liquid Glass (cerut de autor, varianta A, făcut 2026-12-01):** refracție reală (`lib/liquidGlass.ts`,
    `hooks/useLiquidGlass.ts`, clasa `.liquid`) pe controalele de peste hartă; panourile rămân `.glass`.
    Doar Chromium; în rest, blur. Pe harta întunecată efectul e discret: stilul propriu de hartă îl va ajuta.
-   **Lustruire UI/UX:** stil propriu de hartă MapLibre potrivit cu designul (gri cărbune, etichete discrete,
-   markerele să iasă în evidență); bară subțire de progres sus în loc de „Se încarcă rapoartele…”; tranziție
-   lină la schimbarea temei; lightbox pentru poza din detaliu; toast-uri stivuite cu bară de timp; stări goale
-   și skeleton-uri peste tot; presetări de animație consecvente. **De rezolvat:** un raport selectat care
+   **Lustruire UI/UX** (pe rând, cu autorul): ✔ stil propriu de hartă, varianta „B · Monocrom + portocaliu”
+   (`map/mapStyle.ts`, `map/useMapStyle.ts`); ✔ mesajele (varianta A: stivă sus, iconiță după tip, bară de
+   timp CSS cu pauză la hover) + linia de încărcare de sus (`LoadingBar`); ✔ poza mărită (varianta A, fundal
+   blurat ca la logare: `PhotoLightbox` + `Backdrop` comun cu `Modal`); ✔ tranziția temei (varianta A, cerc
+   din buton, View Transitions API; atenție: în callback-ul lui startViewTransition NU se așteaptă
+   requestAnimationFrame, browserul nu desenează atunci și tranziția se blochează); rămase: stări goale și skeleton-uri peste tot; finisaje în Dashboard (ex. navigare cu
+   tastatura prin listă). **De rezolvat (autorul a zis că e ok deocamdată):** un raport selectat care
    stă într-un cluster (ex. două gropi în același punct) nu apare evidențiat: scoate-l din grupare.
 4. **Robustețe:** sesiune expirată (401) → înapoi la logare elegant; error boundary; mesaj offline.
-5. **Teste:** Vitest pentru funcții pure (geo, pluralRo, validarea pozei, regulile de confirmare din mock);
-   Playwright pentru logare, raportare, confirmare, filtre.
+5. **Teste:** ✔ Vitest (2026-12-02): 47 de teste, `npm test` (funcții pure + regulile de business din mock;
+   vezi tabelul din `frontend/README.md`). **Amânat:** Playwright (logare, raportare, confirmare, filtre),
+   de făcut după backend, pe API-ul real. Tot amânate, la cererea autorului: robustețea (pasul 4), finisajele
+   din Dashboard, auditul (pasul 6); autorul vrea să treacă la backend.
 6. **Audit:** accesibilitate (axe), Lighthouse.
 7. **Moderator (cerut de autor, 2026-12-01), pe părți:** ✔ 1. „Locație” în detaliu (`address` în contract);
    ✔ 2. contractul de moderare (`isModerator`, `GET /api/moderation/reports`, `POST …/status`, `priority` =

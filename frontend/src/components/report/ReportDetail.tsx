@@ -1,11 +1,12 @@
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { X } from 'lucide-react'
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { IconButton } from '@/components/IconButton'
+import { PhotoLightbox } from '@/components/PhotoLightbox'
 import { SidePanel } from '@/components/SidePanel'
 import { StatusDot } from '@/components/StatusDot'
 import { SNAPPY } from '@/lib/motion'
-import { formatDate, STATUS_META } from '@/lib/status'
+import { deletionLabel, formatDate, STATUS_META } from '@/lib/status'
 import type { SelectedReport } from '@/map/MapView'
 import { ImpactBlock } from './ImpactBlock'
 import { LocationBlock } from './LocationBlock'
@@ -31,6 +32,8 @@ interface Props {
 export function ReportDetail({ report, onClose, onShowOnMap }: Props) {
   const titleId = useId()
   const meta = STATUS_META[report.status]
+  /** Poza e deschisă mare, pe tot ecranul. */
+  const [zoomed, setZoomed] = useState(false)
 
   return (
     <SidePanel labelledBy={titleId} onClose={onClose}>
@@ -41,7 +44,10 @@ export function ReportDetail({ report, onClose, onShowOnMap }: Props) {
         variants={{ shown: { transition: { staggerChildren: 0.05, delayChildren: 0.08 } } }}
       >
         <motion.div variants={item} className="relative m-3 mb-0 shrink-0 overflow-hidden rounded-[24px] bg-(--field)">
-          <img src={report.photoUrl} alt="Poza gropii raportate" className="h-60 w-full object-cover" />
+          {/* Click pe poză = poza mare, peste fundalul blurat */}
+          <button type="button" onClick={() => setZoomed(true)} aria-label="Mărește poza" className="block w-full cursor-zoom-in">
+            <img src={report.photoUrl} alt="Poza gropii raportate" className="h-60 w-full object-cover" />
+          </button>
           <IconButton label="Închide detaliile" onClick={onClose} className="glass absolute top-3 right-3">
             <X className="size-5" aria-hidden />
           </IconButton>
@@ -55,6 +61,12 @@ export function ReportDetail({ report, onClose, onShowOnMap }: Props) {
             </h2>
             <span className="text-sm text-(--text-muted)">{formatDate(report.createdAt)}</span>
           </motion.div>
+
+          {report.status === 'respins' && (
+            <motion.p variants={item} className="rounded-2xl bg-red-500/12 px-4 py-3 text-sm leading-relaxed">
+              Raportul a fost respins și nu apare pe hartă pentru ceilalți. {deletionLabel(report)}.
+            </motion.p>
+          )}
 
           <motion.div variants={item}>
             <LocationBlock address={report.address} at={report} onShowOnMap={() => onShowOnMap(report)} />
@@ -99,6 +111,7 @@ export function ReportDetail({ report, onClose, onShowOnMap }: Props) {
           </motion.div>
         </div>
       </motion.div>
+      <AnimatePresence>{zoomed && <PhotoLightbox key="photo" report={report} onClose={() => setZoomed(false)} />}</AnimatePresence>
     </SidePanel>
   )
 }

@@ -4,11 +4,12 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useCallback, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
 import Map, { type MapLayerMouseEvent, type MapRef } from 'react-map-gl/maplibre'
 import type { BBox, ReportFeature, ReportProperties } from '@/api/types'
-import { CRAIOVA, config } from '@/lib/config'
+import { CRAIOVA } from '@/lib/config'
 import type { LatLng } from '@/lib/geo'
 import type { Theme } from '@/hooks/useTheme'
 import { ClusterMarker, ReportMarker, ReportPin, UserLocationMarker } from './markers'
 import { isCluster, useClusters } from './useClusters'
+import { useMapStyle } from './useMapStyle'
 import type { Coords } from './useGeolocation'
 
 export interface MapViewHandle {
@@ -156,18 +157,27 @@ export function MapView({
     })
   }, [])
 
-  // Pe harta cetățenilor rapoartele respinse nu apar (doar în „Rapoartele mele”); moderatorul le vede.
+  // Pe harta cetățenilor rapoartele respinse nu apar; excepții: moderatorul (showRejected) și raportul
+  // deschis acum (ex. autorul își deschide raportul respins din „Rapoartele mele”).
   const visible = useMemo(
-    () => (showRejected ? features : features.filter((f) => f.properties.status !== 'respins')),
-    [features, showRejected],
+    () =>
+      showRejected
+        ? features
+        : features.filter((f) => f.properties.status !== 'respins' || f.properties.id === selectedId),
+    [features, showRejected, selectedId],
   )
   const { clusters, index } = useClusters(visible, view.bounds, view.zoom)
+
+  // Stilul propriu (culorile variantei „B”), pe tema curentă. Până sosește, nu desenăm harta,
+  // ca să nu apară o clipă cu culorile vechi; la schimbarea temei, MapLibre schimbă doar culorile.
+  const mapStyle = useMapStyle(theme)
+  if (!mapStyle) return null
 
   return (
     <Map
       ref={mapRef}
       initialViewState={CRAIOVA}
-      mapStyle={theme === 'dark' ? config.mapStyleDark : config.mapStyleLight}
+      mapStyle={mapStyle}
       style={{ position: 'absolute', inset: 0 }}
       onLoad={syncView}
       onMoveStart={onMoveStart}

@@ -54,7 +54,10 @@ export function AccountPanel({ user, onClose, onOpenReport, onEditProfile }: Pro
         </div>
 
         <MyReports onOpen={onOpenReport} />
+      </div>
 
+      {/* Mereu jos: nu se pierde la capătul unei liste lungi de rapoarte */}
+      <div className="shrink-0 border-t border-(--field-border) p-3">
         <button
           type="button"
           onClick={() => logout.mutate(undefined, { onSuccess: onClose })}

@@ -4,7 +4,7 @@ import { useMyReports } from '@/api/queries'
 import type { Report } from '@/api/types'
 import { StatusDot } from '@/components/StatusDot'
 import { pluralRo } from '@/lib/plural'
-import { formatDate, STATUS_META } from '@/lib/status'
+import { deletionLabel, formatDate, STATUS_META } from '@/lib/status'
 
 /** Lista rapoartelor utilizatorului logat (inclusiv cele respinse, care nu apar pe hartă). */
 export function MyReports({ onOpen }: { onOpen: (r: Report) => void }) {
@@ -55,13 +55,19 @@ export function MyReports({ onOpen }: { onOpen: (r: Report) => void }) {
                 className="flex w-full items-center gap-3 rounded-2xl bg-(--field) p-2 pr-3 text-left transition-colors hover:bg-(--glass-bg)"
               >
                 <img src={r.photoUrl} alt="" className="size-14 shrink-0 rounded-xl object-cover" loading="lazy" />
-                <span className="min-w-0 flex-1">
+                <span className="min-w-0 flex-1 leading-tight">
                   <span className="flex items-center gap-1.5 text-sm font-semibold">
                     <StatusDot status={r.status} size={18} />
                     {STATUS_META[r.status].label}
                   </span>
-                  <span className="block truncate text-xs text-(--text-muted)">
-                    {formatDate(r.createdAt)} · {pluralRo(r.confirmations, 'confirmare', 'confirmări')} · {r.description ?? 'Fără descriere'}
+                  {/* Strada deosebește rapoartele între ele mai bine decât data */}
+                  <span className="mt-1 block truncate text-sm">
+                    {r.address?.street ?? r.address?.area ?? 'Fără adresă'}
+                  </span>
+                  <span className="mt-0.5 block truncate text-xs text-(--text-muted)">
+                    {r.status === 'respins'
+                      ? deletionLabel(r)
+                      : `${formatDate(r.createdAt)} · ${pluralRo(r.confirmations, 'confirmare', 'confirmări')}`}
                   </span>
                 </span>
                 <ChevronRight className="size-4 shrink-0 text-(--text-muted)" aria-hidden />

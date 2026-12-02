@@ -1,13 +1,14 @@
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { X } from 'lucide-react'
-import { useEffect, useId } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { ModerationReport } from '@/api/types'
 import { IconButton } from '@/components/IconButton'
+import { PhotoLightbox } from '@/components/PhotoLightbox'
 import { LocationBlock } from '@/components/report/LocationBlock'
 import { StatusDot } from '@/components/StatusDot'
 import { SMOOTH } from '@/lib/motion'
 import { PRIORITY_MAX_CONFIRMATIONS, PRIORITY_WEIGHTS } from '@/lib/priority'
-import { formatDate, STATUS_META } from '@/lib/status'
+import { deletionLabel, formatDate, STATUS_META } from '@/lib/status'
 import { PriorityBadge } from './PriorityBadge'
 import { StatusActions } from './StatusActions'
 
@@ -23,6 +24,8 @@ interface Props {
 /** Detaliul raportului ales, peste partea dreaptă a hărții. Se folosește în <AnimatePresence>. */
 export function ModerationDetail({ report, onClose, onShowOnMap }: Props) {
   const titleId = useId()
+  /** Poza e deschisă mare, pe tot ecranul. */
+  const [zoomed, setZoomed] = useState(false)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('dialog[open]') && onClose()
@@ -42,7 +45,10 @@ export function ModerationDetail({ report, onClose, onShowOnMap }: Props) {
     >
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="relative m-3 mb-0 overflow-hidden rounded-[24px] bg-(--field)">
-          <img src={report.photoUrl} alt="Poza gropii raportate" className="h-48 w-full object-cover" />
+          {/* Click pe poză = poza mare, peste fundalul blurat */}
+          <button type="button" onClick={() => setZoomed(true)} aria-label="Mărește poza" className="block w-full cursor-zoom-in">
+            <img src={report.photoUrl} alt="Poza gropii raportate" className="h-48 w-full object-cover" />
+          </button>
           <IconButton label="Închide detaliile" onClick={onClose} className="glass absolute top-3 right-3">
             <X className="size-5" aria-hidden />
           </IconButton>
@@ -56,6 +62,10 @@ export function ModerationDetail({ report, onClose, onShowOnMap }: Props) {
             </h2>
             <span className="text-sm text-(--text-muted)">{formatDate(report.createdAt)}</span>
           </div>
+
+          {report.status === 'respins' && (
+            <p className="-mt-2 text-sm text-red-700 dark:text-red-300">{deletionLabel(report)}, dacă nu îl aprobi.</p>
+          )}
 
           <StatusActions report={report} />
 
@@ -86,6 +96,7 @@ export function ModerationDetail({ report, onClose, onShowOnMap }: Props) {
           </section>
         </div>
       </div>
+      <AnimatePresence>{zoomed && <PhotoLightbox key="photo" report={report} onClose={() => setZoomed(false)} />}</AnimatePresence>
     </motion.aside>
   )
 }

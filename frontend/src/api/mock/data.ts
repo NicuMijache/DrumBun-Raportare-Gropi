@@ -40,6 +40,7 @@ const WEIGHTS: [ReportStatus, number][] = [
 ]
 
 const DAY = 86_400_000
+const HOUR = 3_600_000
 const NOW = Date.parse('2026-11-18T12:00:00Z')
 
 function pickStatus(r: number): ReportStatus {
@@ -54,9 +55,11 @@ function pickStatus(r: number): ReportStatus {
 function historyFor(status: ReportStatus, created: number, rand: () => number): StatusChange[] {
   const at = (t: number) => new Date(Math.min(t, NOW)).toISOString()
   if (status === 'respins') {
+    // Respins aproape imediat (decizia automată), la ora reală, nu la NOW-ul fix al demo-ului.
+    const iso = (t: number) => new Date(t).toISOString()
     return [
-      { status: 'in_verificare', at: at(created) },
-      { status: 'respins', at: at(created + rand() * DAY) },
+      { status: 'in_verificare', at: iso(created) },
+      { status: 'respins', at: iso(created + rand() * HOUR) },
     ]
   }
   const steps = FLOW.slice(0, FLOW.indexOf(status) + 1)
@@ -119,7 +122,9 @@ export function createMockReports(count = 30): StoredReport[] {
   const rand = rng(2026)
   return Array.from({ length: count }, (_, i) => {
     const status = pickStatus(rand())
-    const created = NOW - rand() * 40 * DAY
+    // Respinsele se șterg la 24 h după respingere, deci în demo le facem recente (acum 3–21 h),
+    // ca să existe și să se vadă cât timp mai au. Restul: în ultimele 40 de zile.
+    const created = status === 'respins' ? Date.now() - (3 + rand() * 18) * HOUR : NOW - rand() * 40 * DAY
     const history = historyFor(status, created, rand)
     return {
       id: `mock-${i + 1}`,
