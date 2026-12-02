@@ -128,6 +128,32 @@ describe('moderare', () => {
   })
 })
 
+describe('vizibilitate (decis 2026-12-02)', () => {
+  it('harta nu primește rapoarte respinse; un respins al altcuiva dă 404', async () => {
+    await call(api.login(DEMO))
+    expect((await allReports()).some((r) => r.status === 'respins')).toBe(false)
+
+    await call(api.login(MODERATOR))
+    const othersRejected = (await call(api.getModerationReports('respins'))).find((r) => !r.isMine)!
+    await call(api.login(DEMO))
+    const mine = await call(api.getMyReports())
+    if (!mine.some((r) => r.id === othersRejected.id)) await expectError(api.getReport(othersRejected.id), 404)
+  })
+
+  it('nota moderatorului o văd autorul și moderatorii, ceilalți primesc null', async () => {
+    await call(api.login(MODERATOR))
+    const [target] = await call(api.getModerationReports('in_verificare'))
+    await call(api.changeStatus(target.id, { status: 'verificat', note: 'Verificată pe teren.' }))
+    expect((await call(api.getReport(target.id))).statusHistory.at(-1)?.note).toBe('Verificată pe teren.')
+
+    // un cetățean nou, care nu e autorul raportului
+    await call(api.register({ email: 'altcineva@example.com', password: 'Parola123!', firstName: 'Ion', lastName: 'Pop', city: 'Craiova' }))
+    const seen = await call(api.getReport(target.id))
+    expect(seen.isMine).toBe(false)
+    expect(seen.statusHistory.every((h) => h.note == null)).toBe(true)
+  })
+})
+
 describe('rapoartele respinse se șterg după 24 h', () => {
   it('autorul își vede raportul respins, apoi acesta dispare după 24 h de la respingere', async () => {
     await call(api.login(DEMO))
