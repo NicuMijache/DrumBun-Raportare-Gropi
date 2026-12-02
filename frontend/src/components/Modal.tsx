@@ -1,8 +1,9 @@
 import { motion } from 'motion/react'
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { Backdrop } from './Backdrop'
 import { IconButton } from './IconButton'
-import { FADE, SNAPPY } from '@/lib/motion'
+import { SNAPPY } from '@/lib/motion'
 
 interface Props {
   title: ReactNode
@@ -54,15 +55,7 @@ export function Modal({ title, subtitle, eyebrow, hero = false, onClose, childre
       className="fixed inset-0 m-0 grid size-full max-h-none max-w-none place-items-center overflow-y-auto bg-transparent p-4 text-(--text) backdrop:bg-transparent"
     >
       {/* Fundal: blur fix + voal; click pe el închide fereastra */}
-      <motion.div
-        aria-hidden
-        onClick={onClose}
-        className="fixed inset-0 bg-slate-900/25 backdrop-blur-md dark:bg-black/40"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={FADE}
-      />
+      <Backdrop onClick={onClose} />
 
       <motion.div
         className={`glass relative w-full rounded-(--radius) ${hero ? 'max-w-[460px] p-8' : 'max-w-[420px] p-6'}`}

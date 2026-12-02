@@ -12,6 +12,7 @@ import {
 import { ApiError, toFeatureCollection, type Api } from '../shared'
 import { distanceMeters } from '@/lib/geo'
 import { priorityOf } from '@/lib/priority'
+import { deletionTime } from '@/lib/status'
 import { currentUserId, mockAuth, requireModeratorId, requireUserId } from './auth'
 import { createMockReports, type StoredReport } from './data'
 import { reverseGeocode } from '../geocode'
@@ -57,6 +58,22 @@ function findOr404(id: string): StoredReport {
   return r
 }
 
+/**
+ * Ca job-ul periodic de pe server: rapoartele respinse de peste 24 h se șterg, cu tot cu confirmările.
+ * În mock rulează la fiecare citire, nu la oră fixă (efectul e același pentru cine folosește aplicația).
+ */
+function purgeExpiredRejected() {
+  const now = Date.now()
+  for (let i = reports.length - 1; i >= 0; i--) {
+    const t = deletionTime(reports[i])
+    if (t && t.getTime() <= now) {
+      authorOf.delete(reports[i].id)
+      confirmedBy.delete(reports[i].id)
+      reports.splice(i, 1)
+    }
+  }
+}
+
 /** Întârziere realistă de rețea + procesare (implicit 1–2 s). */
 const delay = (min = 1000, max = 2000) =>
   new Promise((resolve) => setTimeout(resolve, min + Math.random() * (max - min)))
@@ -76,17 +93,20 @@ const approvedScore = () => 0.8 + Math.random() * 0.17
 export const mockApi: Api = {
   async getReports(bbox): Promise<ReportFeatureCollection> {
     await delay(400, 900) // harta cere date des, la fiecare mutare, deci răspundem mai repede
+    purgeExpiredRejected()
     const userId = requireUserId() // harta e disponibilă doar utilizatorilor logați
     return toFeatureCollection(reports.filter((r) => inBBox(r, bbox)).map((r) => view(r, userId)))
   },
 
   async getReport(id) {
     await delay()
+    purgeExpiredRejected()
     return view(findOr404(id), requireUserId())
   },
 
   async getMyReports() {
     await delay(400, 900)
+    purgeExpiredRejected()
     const userId = requireUserId()
     return reports
       .filter((r) => authorOf.get(r.id) === userId)
@@ -96,6 +116,7 @@ export const mockApi: Api = {
 
   async getNearby(lat, lng, radiusM) {
     await delay(300, 600)
+    purgeExpiredRejected()
     const userId = requireUserId()
     // Pe server: PostGIS, ST_DWithin(location, punct, raza) + ORDER BY distanță.
     return reports
@@ -130,6 +151,7 @@ export const mockApi: Api = {
 
   async getModerationReports(status): Promise<ModerationReport[]> {
     await delay(400, 900)
+    purgeExpiredRejected()
     const userId = requireModeratorId()
     return reports
       .filter((r) => !status || r.status === status)

@@ -1,10 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { toFeatureCollection } from '@/api/shared'
 import type { Report } from '@/api/types'
 import { AccountPanel } from '@/components/account/AccountPanel'
 import { AuthDialog } from '@/components/account/AuthDialog'
 import { ProfileDialog } from '@/components/account/ProfileDialog'
 import { FlyingMarker } from '@/components/FlyingMarker'
+import { LoadingBar } from '@/components/LoadingBar'
 import { MapControls } from '@/components/MapControls'
 import { ModerationScreen } from '@/components/moderation/ModerationScreen'
 import { NearbyCard } from '@/components/NearbyCard'
@@ -70,6 +72,14 @@ export default function App() {
     if (session === 'open' && path === ROUTES.dashboard && !user?.isModerator) navigate(ROUTES.map, { replace: true })
   }, [session, path, user, navigate])
 
+  // Raportul deschis apare mereu pe hartă, chiar dacă nu e printre cele primite pentru zona vizibilă
+  // (ex. raportul tău respins, pe care serverul nu îl trimite pe hartă celorlalți).
+  const mapFeatures = useMemo(() => {
+    const s = selection.selected
+    if (!s || map.features.some((f) => f.properties.id === s.id)) return map.features
+    return [...map.features, ...toFeatureCollection([s]).features]
+  }, [map.features, selection.selected])
+
   const reporting = report.pin !== null
   const panelOpen = reporting || selection.selected !== null || accountOpen
 
@@ -94,7 +104,7 @@ export default function App() {
   function startReport() {
     setAccountOpen(false)
     selection.clear()
-    toast.dismiss()
+    toast.clear()
     report.start(userPoint)
   }
 
@@ -143,7 +153,7 @@ export default function App() {
           <MapView
             ref={mapRef}
             theme={theme}
-            features={map.features}
+            features={mapFeatures}
             userCoords={userCoords}
             onBoundsChange={map.onBoundsChange}
             onMoveStart={map.onMoveStart}
@@ -235,29 +245,32 @@ export default function App() {
 
           {report.flight && <FlyingMarker flight={report.flight} onDone={report.flightDone} />}
 
-          {/* Sus, centrat: mesaje discrete (lăsăm loc cardului din stânga și butoanelor din dreapta) */}
+          {/* Sus: linia de încărcare, pe toată lățimea ecranului */}
+          <LoadingBar active={map.query.isFetching && !map.query.isError} />
+
+          {/* Sus, centrat: o singură stivă de mesaje, cele noi deasupra. Cele temporare au bara de timp
+              și dispar singure; cele importante (eroare, locație) stau până le închizi. */}
           <div className="pointer-events-none absolute inset-x-0 top-4 flex flex-col items-center gap-2 pr-36 pl-80 *:pointer-events-auto">
             <AnimatePresence>
-              {geo.status === 'error' && !geoNoticeClosed && (
-                <Notice key="geo" onClose={() => setGeoNoticeClosed(true)}>
-                  {geo.reason === 'denied' ? 'Nu ai permis accesul la locație. ' : 'Nu am putut afla locația ta. '}
-                  Mută harta la locul gropii.
+              {toast.toasts.map((t) => (
+                <Notice key={t.id} kind={t.kind} timed onClose={() => toast.dismiss(t.id)}>
+                  {t.text}
                 </Notice>
-              )}
+              ))}
               {map.query.isError && (
-                <Notice key="err">
+                <Notice key="err" kind="error">
                   Nu am putut încărca rapoartele.{' '}
                   <button className="font-semibold text-(--accent-text) underline" onClick={() => map.query.refetch()}>
                     Reîncearcă
                   </button>
                 </Notice>
               )}
-              {toast.toast && (
-                <Notice key={`toast-${toast.toast.id}`} onClose={toast.dismiss}>
-                  {toast.toast.text}
+              {geo.status === 'error' && !geoNoticeClosed && (
+                <Notice key="geo" kind="warning" onClose={() => setGeoNoticeClosed(true)}>
+                  {geo.reason === 'denied' ? 'Nu ai permis accesul la locație. ' : 'Nu am putut afla locația ta. '}
+                  Mută harta la locul gropii.
                 </Notice>
               )}
-              {map.query.isFetching && !map.query.isError && <Notice key="loading">Se încarcă rapoartele…</Notice>}
             </AnimatePresence>
           </div>
 

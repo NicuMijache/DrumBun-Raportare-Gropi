@@ -37,7 +37,7 @@ npm run dev                  # http://localhost:5173
 | `VITE_API_URL`             | gol (același domeniu)    | adresa API-ului; gol în dezvoltare, pentru că `/api` trece prin proxy-ul Vite          |
 | `BACKEND_URL`              | `http://localhost:5000`  | unde rulează backend-ul .NET în dezvoltare (ținta proxy-ului)                          |
 | `VITE_MOCK_SCORE`          | gol (aprobă orice)       | doar mock: scor fix al detectorului (`0.9` aprobat, `0.5` moderator, `0.1` respins)    |
-| `VITE_MAP_STYLE_URL`       | OpenFreeMap Positron     | stilul hărții în tema luminoasă (ex. Stadia / MapTiler pentru demo)                    |
+| `VITE_MAP_STYLE_URL`       | OpenFreeMap Positron     | stilul de bază al hărții în tema luminoasă (se recolorează; schema OpenMapTiles)        |
 | `VITE_MAP_STYLE_URL_DARK`  | OpenFreeMap Dark         | stilul hărții în tema întunecată                                                       |
 | `VITE_GEOCODER_URL`        | Nominatim (OSM)          | serviciul de geocodare inversă (numele străzii de sub pin)                             |
 
@@ -71,12 +71,16 @@ src/
 │   ├── useClusters.ts    gruparea markerelor cu Supercluster
 │   ├── EdgeIndicators.tsx indicatori pe margine pentru gropile din apropiere, în afara ecranului
 │   ├── useGeolocation.ts cererea locației, cu fallback pe Craiova
+│   ├── mapStyle.ts       stilul propriu al hărții: paleta „Monocrom + portocaliu” aplicată pe stilul OpenFreeMap
+│   ├── useMapStyle.ts    descarcă stilul de bază o dată per temă și îl recolorează
 │   └── maplibreWorker.ts configurarea worker-ului MapLibre pentru Vite
 ├── components/
 │   ├── report/           panoul de raportare, alegerea pozei, „Se verifică…”, rezultate, detaliu, „Locație”
 │   ├── moderation/       dashboard-ul moderatorului: cifre, lista după prioritate, harta, detaliul, schimbarea statusului
 │   ├── account/          logare / cont nou, „Profilul meu” (editare date și parolă), „Contul meu”, „Rapoartele mele”
 │   ├── Modal.tsx         fereastra centrată cu fundal blurat, comună logării și profilului
+│   ├── Backdrop.tsx      fundalul blurat al ferestrelor (logare, profil, poza mărită), același peste tot
+│   ├── PhotoLightbox.tsx poza unei gropi, mărită pe tot ecranul
 │   ├── SidePanel.tsx     panoul lateral comun (raportare, detaliu, cont): animație + Esc
 │   ├── panel.ts          dimensiunile și stilul comun al panourilor laterale
 │   ├── TopActions.tsx    dreapta sus: tema și contul
@@ -90,10 +94,10 @@ src/
 │   ├── useMapReports.ts  zona vizibilă, rapoartele cerute, filtrul și numărătorile
 │   ├── useReportFlow.ts  raportarea văzută din hartă: pinul, blocarea lui, „zborul” markerului
 │   ├── useSelection.ts   raportul deschis în detaliu și mișcarea hărții spre el
-│   ├── useToast.ts       mesajul scurt care dispare singur
+│   ├── useToast.ts       stiva de mesaje temporare (max. 3, cel nou deasupra), cu tip: reușită / atenționare / eroare
 │   ├── useLiquidGlass.ts aplică refracția „Liquid Glass” pe un element, după mărimea lui
 │   ├── useRoute.ts       cele două ecrane („/” și „/dashboard”) prin History API, fără bibliotecă de router
-│   └── useTheme.ts       tema: urmează sistemul, butonul o suprascrie și o ține minte
+│   └── useTheme.ts       tema: urmează sistemul, butonul o suprascrie și o ține minte; tranziția „cerc din buton”
 └── lib/                  funcții pure: config, statusuri, geometrie, pregătirea pozei,
     ├── motion.ts         presetările de animație (SMOOTH, SNAPPY, BOUNCY, FADE)
     ├── priority.ts       prioritatea pentru moderator (50 × încredere + 50 × confirmări / 20)
@@ -268,6 +272,38 @@ ajustat pe fiecare temă ca să treacă WCAG AA. Statusul „În verificare” a
 Okabe–Ito), ca să nu se confunde cu accentul. Panourile folosesc o singură clasă `.glass` (sticlă densă,
 blur, margine fină și umbră moale), cu fallback opac pentru browserele fără `backdrop-filter`.
 Pagina de logare e un card centrat peste harta blurată, cu titlu mare și butoane-pastilă.
+
+**Stilul hărții: „Monocrom + portocaliu”.** Harta e în nuanțe de gri; doar bulevardele principale au o tentă
+caldă, legată de portocaliul aplicației, deci singurele culori puternice de pe ecran sunt markerele de status.
+Nu am desenat harta de la zero: descărcăm stilul OpenFreeMap (aceleași date, etichete și atribuire) și schimbăm
+doar culorile straturilor, după numele lor (`water`, `building`, `highway_minor`…), în `map/mapStyle.ts`.
+Tenta caldă vine dintr-o expresie MapLibre după clasa drumului (`primary`, `trunk`), așa că străzile secundare
+rămân gri. Stilul se descarcă o singură dată pentru fiecare temă; la schimbarea temei, MapLibre compară cele
+două stiluri și schimbă doar culorile, fără să reîncarce harta.
+
+**Schimbarea temei: cerc din buton.** Tema nouă se extinde ca un cerc pornind din butonul apăsat (~0,5 s).
+Folosim View Transitions API din browser (`document.startViewTransition`): browserul face o „poză” a ecranului
+vechi, noi aplicăm tema nouă (cu `flushSync`, ca React s-o pună imediat în pagină), apoi browserul animă trecerea.
+Forma animației e doar CSS (`clip-path: circle(...)` în `index.css`), cu centrul în butonul apăsat și raza până la
+cel mai îndepărtat colț al ecranului. Stratul „nou” al tranziției arată pagina în timp real, deci harta se
+recolorează chiar în timpul animației. Cu „mișcare redusă” cerută în sistem, sau în browserele fără acest API,
+tema se schimbă instantaneu. Stilurile hărții pentru ambele teme se descarcă de la început, iar la schimbare
+harta îl păstrează pe cel vechi până sosește cel nou, deci nu se întoarce la poziția de pornire.
+
+**Poza mărită.** Click pe poza din detaliu (și în Dashboard) o deschide pe tot ecranul, întreagă (în panou
+e tăiată ca să încapă), peste același fundal blurat ca fereastra de logare: fundalul e o singură componentă,
+`Backdrop`, folosită de ambele, deci arată identic. Jos apar statusul, adresa și data. Se închide cu X, Esc,
+click pe fundal sau pe poză; ca la logare, folosește `<dialog>` nativ, deci Esc închide întâi poza, iar a
+doua apăsare închide panoul.
+
+**Mesajele de sus și încărcarea.** Toate mesajele stau într-o singură stivă, sus în centru, cu cel nou deasupra.
+Fiecare are o iconiță după tip, în aceleași culori ca statusurile: ✓ verde (reușită), ! galben (atenționare),
+× roșu (eroare, anunțată imediat cititoarelor de ecran prin `role="alert"`). Mesajele temporare („Bine ai
+venit”, „Mulțumim!”) au o bară de timp care se golește în 6 s; bara e o animație CSS, iar la finalul ei
+(`animationend`) mesajul se închide singur, deci nu e nevoie de niciun cronometru în JavaScript. Cât ții mouse-ul
+sau focusul pe mesaj, animația se oprește (`animation-play-state: paused`), ca să ai timp să-l citești. Mesajele
+importante (locația, eroarea de încărcare) stau până le închizi. „Se încarcă rapoartele…” nu mai e un mesaj:
+încărcarea se vede ca o linie portocalie subțire pe marginea de sus a ecranului.
 
 **Liquid Glass pe controalele de peste hartă.** Butoanele care plutesc peste hartă (tema și contul,
 „Locația mea”, zoom-ul, filtrele pliate și „Raportează o groapă”) sunt din sticlă care **îndoaie**

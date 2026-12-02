@@ -64,6 +64,11 @@ in_verificare → verificat → in_reparatie → reparat
   - `confidence < 0.40` → **`respins`**.
   Pragurile sunt cele din mock (`APPROVE_AT`, `REJECT_BELOW`); se pot muta în configurare.
 - Rapoartele `respins` nu apar pe hartă (doar în „Rapoartele mele” și la moderator).
+- **Rapoartele `respins` se șterg automat la 24 de ore după respingere** (decis 2026-12-01;
+  `REJECTED_TTL_HOURS` în `types.ts`), cu poza, istoricul și confirmările lor. Până atunci autorul le vede
+  (în `/mine` și în `GET /api/reports/{id}`), ca să afle că au fost respinse, iar moderatorul le mai poate
+  aproba (`respins → verificat`). Pe server: un job periodic (ex. `BackgroundService`, la fiecare oră).
+  Momentul respingerii = ultima intrare `respins` din `statusHistory`.
 
 **Schimbările de status făcute de moderator** (adăugat 2026-12-01; sursa: `STATUS_TRANSITIONS` din `types.ts`):
 
@@ -251,6 +256,7 @@ Interogări PostGIS utile:
 | 2026-12-01 | Adresa gropii (`address`) salvată în raport la creare, afișată în detaliu (secțiunea „Locație”) |
 | 2026-12-01 | Moderare: `User.isModerator`, `GET /api/moderation/reports`, `POST .../status` cu notă, tranzițiile permise |
 | 2026-12-01 | Prioritate = 50 × încredere + 50 × min(confirmări, 20)/20; „gravitatea” din suprafața gropii, respinsă (perspectivă) |
+| 2026-12-01 | Rapoartele respinse se șterg automat la 24 h după respingere; până atunci le vede autorul și moderatorul |
 
 ## 9. De făcut în backend (lista de pornire)
 
@@ -264,3 +270,5 @@ Interogări PostGIS utile:
 - [ ] Rol Moderator (seed: un cont de moderator) + `isModerator` în `User`.
 - [ ] `GET /api/moderation/reports` (prioritatea calculată în SQL sau în C#) și `POST .../status` cu
       verificarea tranzițiilor și nota în `ReportStatusHistory`.
+- [ ] Job periodic: ștergerea rapoartelor respinse de peste 24 h (cu poza și confirmările).
+- [ ] Ideile amânate pentru backend: [`docs/IDEI-BACKEND.md`](IDEI-BACKEND.md).

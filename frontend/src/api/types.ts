@@ -55,6 +55,13 @@ export interface Report {
 /** Statusurile la care o groapă mai poate fi confirmată (nu și reparat / respins). */
 export const CONFIRMABLE: ReportStatus[] = ['in_verificare', 'verificat', 'in_reparatie']
 
+/**
+ * Un raport respins se șterge automat după atâtea ore de la respingere (decis cu autorul,
+ * 2026-12-01). Până atunci autorul îl vede (în „Rapoartele mele” și pe hartă, când îl deschide),
+ * ca să afle că a fost respins; moderatorul îl mai poate aproba în acest interval.
+ */
+export const REJECTED_TTL_HOURS = 24
+
 /** Răspunsul la confirmare / retragerea confirmării. */
 export interface ConfirmationState {
   confirmations: number

@@ -6,7 +6,7 @@ import { toFeatureCollection } from '@/api/shared'
 import type { ModerationReport, ReportStatus } from '@/api/types'
 import { IconButton } from '@/components/IconButton'
 import { StatusDot } from '@/components/StatusDot'
-import type { Theme } from '@/hooks/useTheme'
+import { centerOf, type Theme, type ThemeOrigin } from '@/hooks/useTheme'
 import { STATUS_META } from '@/lib/status'
 import type { MapViewHandle } from '@/map/MapView'
 import { DETAIL_WIDTH, ModerationDetail } from './ModerationDetail'
@@ -17,7 +17,8 @@ const MapView = lazy(() => import('@/map/MapView').then((m) => ({ default: m.Map
 
 interface Props {
   theme: Theme
-  onToggleTheme: () => void
+  /** Schimbă tema; `origin` = centrul butonului, de unde pornește cercul tranziției. */
+  onToggleTheme: (origin?: ThemeOrigin) => void
   /** Înapoi la harta cetățenilor. */
   onBack: () => void
 }
@@ -122,7 +123,7 @@ export function ModerationScreen({ theme, onToggleTheme, onBack }: Props) {
           ))}
         </ul>
         <span className="flex-1" />
-        <IconButton label={theme === 'dark' ? 'Treci la tema luminoasă' : 'Treci la tema întunecată'} onClick={onToggleTheme}>
+        <IconButton label={theme === 'dark' ? 'Treci la tema luminoasă' : 'Treci la tema întunecată'} onClick={(e) => onToggleTheme(centerOf(e.currentTarget))}>
           {theme === 'dark' ? <Sun className="size-5" aria-hidden /> : <Moon className="size-5" aria-hidden />}
         </IconButton>
         <button
