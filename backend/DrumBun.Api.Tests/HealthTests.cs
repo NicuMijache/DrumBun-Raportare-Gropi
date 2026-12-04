@@ -6,7 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace DrumBun.Api.Tests;
 
 /// <summary>Testele de „sănătate”: API-ul pornește, ajunge la bază și folosește baza de test.</summary>
-public sealed class HealthTests(DrumBunFactory factory) : IClassFixture<DrumBunFactory>
+[Collection(ApiCollection.Name)]
+public sealed class HealthTests(DrumBunFactory factory)
 {
     [Fact]
     public async Task Health_ReturnsHealthy_WhenDatabaseIsReachable()
