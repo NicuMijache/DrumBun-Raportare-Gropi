@@ -93,6 +93,9 @@ export function requireUserId(): string {
   return store.sessionUserId
 }
 
+/** Are utilizatorul rolul Moderator? (fără excepții; pentru reguli de vizibilitate) */
+export const isModerator = (id: string | null) => id !== null && store.users.some((u) => u.id === id && u.isModerator)
+
 /** Ca [Authorize(Roles = "Moderator")] pe server: 401 dacă nu e logat, 403 dacă nu e moderator. */
 export function requireModeratorId(): string {
   const id = requireUserId()

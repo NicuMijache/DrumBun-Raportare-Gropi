@@ -13,7 +13,7 @@ import { ApiError, toFeatureCollection, type Api } from '../shared'
 import { distanceMeters } from '@/lib/geo'
 import { priorityOf } from '@/lib/priority'
 import { deletionTime } from '@/lib/status'
-import { currentUserId, mockAuth, requireModeratorId, requireUserId } from './auth'
+import { currentUserId, isModerator, mockAuth, requireModeratorId, requireUserId } from './auth'
 import { createMockReports, type StoredReport } from './data'
 import { reverseGeocode } from '../geocode'
 
@@ -44,17 +44,32 @@ reports.forEach((r, i) => {
 /** Raportul așa cum îl vede utilizatorul care face cererea (confirmat de mine? e al meu?). */
 function view(r: StoredReport, userId: string | null): Report {
   const set = confirmedBy.get(r.id) ?? new Set<string>()
+  const isMine = userId !== null && authorOf.get(r.id) === userId
+  // Nota moderatorului o văd doar autorul raportului și moderatorii; pentru ceilalți vine null.
+  const seesNotes = isMine || isModerator(userId)
   return {
     ...r,
+    statusHistory: seesNotes ? r.statusHistory : r.statusHistory.map((h) => ({ ...h, note: null })),
     confirmations: set.size,
     confirmedByMe: userId !== null && set.has(userId),
-    isMine: userId !== null && authorOf.get(r.id) === userId,
+    isMine,
   }
 }
+
+/** Un raport respins îl văd doar autorul și moderatorii (pentru ceilalți „nu există”: 404). */
+const canSee = (r: StoredReport, userId: string) =>
+  r.status !== 'respins' || authorOf.get(r.id) === userId || isModerator(userId)
 
 function findOr404(id: string): StoredReport {
   const r = reports.find((x) => x.id === id)
   if (!r) throw new ApiError(404, 'Raportul nu a fost găsit.')
+  return r
+}
+
+/** Raportul, dacă există și utilizatorul are voie să-l vadă; altfel 404 (ca pe server). */
+function findVisibleOr404(id: string, userId: string): StoredReport {
+  const r = findOr404(id)
+  if (!canSee(r, userId)) throw new ApiError(404, 'Raportul nu a fost găsit.')
   return r
 }
 
@@ -95,13 +110,17 @@ export const mockApi: Api = {
     await delay(400, 900) // harta cere date des, la fiecare mutare, deci răspundem mai repede
     purgeExpiredRejected()
     const userId = requireUserId() // harta e disponibilă doar utilizatorilor logați
-    return toFeatureCollection(reports.filter((r) => inBBox(r, bbox)).map((r) => view(r, userId)))
+    // Rapoartele respinse nu apar pe hartă (autorul și le vede în „Rapoartele mele”).
+    return toFeatureCollection(
+      reports.filter((r) => r.status !== 'respins' && inBBox(r, bbox)).map((r) => view(r, userId)),
+    )
   },
 
   async getReport(id) {
     await delay()
     purgeExpiredRejected()
-    return view(findOr404(id), requireUserId())
+    const userId = requireUserId()
+    return view(findVisibleOr404(id, userId), userId)
   },
 
   async getMyReports() {
@@ -129,7 +148,7 @@ export const mockApi: Api = {
   async confirmReport(id): Promise<ConfirmationState> {
     await delay(300, 700)
     const userId = requireUserId()
-    const r = findOr404(id)
+    const r = findVisibleOr404(id, userId)
     // Aceleași reguli ca pe server: nu-ți confirmi propria groapă; doar statusuri „active”.
     if (authorOf.get(id) === userId) throw new ApiError(403, 'Nu îți poți confirma propria groapă.', { OwnReport: [''] })
     if (!CONFIRMABLE.includes(r.status))
@@ -143,7 +162,7 @@ export const mockApi: Api = {
   async unconfirmReport(id): Promise<ConfirmationState> {
     await delay(300, 700)
     const userId = requireUserId()
-    findOr404(id)
+    findVisibleOr404(id, userId)
     const set = confirmedBy.get(id) ?? new Set<string>()
     set.delete(userId)
     return { confirmations: set.size, confirmedByMe: false }

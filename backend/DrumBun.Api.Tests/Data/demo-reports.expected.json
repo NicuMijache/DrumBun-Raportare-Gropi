@@ -1,0 +1,588 @@
+[
+  {
+    "id": "mock-1",
+    "lat": 44.322265107858925,
+    "lng": 23.779136806107125,
+    "status": "verificat",
+    "confidence": 0.9138863787800073,
+    "description": "Asfalt surpat pe o porțiune de aproximativ un metru.",
+    "photoUrl": "/mock/groapa-1.jpg",
+    "street": "Strada Brestei",
+    "area": "Brestei, Craiova",
+    "history": [
+      "in_verificare",
+      "verificat"
+    ],
+    "createdAt": "2026-11-06T03:50:37.319Z",
+    "historyAt": [
+      "2026-11-06T03:50:37.319Z",
+      "2026-11-09T00:06:53.333Z"
+    ]
+  },
+  {
+    "id": "mock-2",
+    "lat": 44.31399719571229,
+    "lng": 23.776870153159834,
+    "status": "reparat",
+    "confidence": 0.8294545301422477,
+    "description": "Asfalt surpat pe o porțiune de aproximativ un metru.",
+    "photoUrl": "/mock/groapa-2.jpg",
+    "street": "Strada Țărăncuței",
+    "area": "Fața Luncii, Craiova",
+    "history": [
+      "in_verificare",
+      "verificat",
+      "in_reparatie",
+      "reparat"
+    ],
+    "createdAt": "2026-11-06T18:16:11.930Z",
+    "historyAt": [
+      "2026-11-06T18:16:11.930Z",
+      "2026-11-07T03:09:58.030Z",
+      "2026-11-07T14:21:30.738Z",
+      "2026-11-10T06:38:17.790Z"
+    ]
+  },
+  {
+    "id": "mock-3",
+    "lat": 44.3000623356523,
+    "lng": 23.782229729285465,
+    "status": "verificat",
+    "confidence": 0.9367327026464045,
+    "description": "Mai multe gropi una după alta, greu de ocolit.",
+    "photoUrl": "/mock/groapa-3.jpg",
+    "street": "Strada Dobrogea",
+    "area": "Catargiu, Craiova",
+    "history": [
+      "in_verificare",
+      "verificat"
+    ],
+    "createdAt": "2026-10-12T15:58:05.797Z",
+    "historyAt": [
+      "2026-10-12T15:58:05.797Z",
+      "2026-10-15T03:00:51.228Z"
+    ]
+  },
+  {
+    "id": "mock-4",
+    "lat": 44.31002581416536,
+    "lng": 23.7864457456395,
+    "status": "respins",
+    "confidence": 0.18313023910857737,
+    "description": "Groapă plină cu apă după ploaie, nu se vede adâncimea.",
+    "photoUrl": "/mock/groapa-4.jpg",
+    "street": null,
+    "area": "Catargiu, Craiova",
+    "history": [
+      "in_verificare",
+      "respins"
+    ],
+    "createdAt": null,
+    "historyAt": null
+  },
+  {
+    "id": "mock-5",
+    "lat": 44.30289361694082,
+    "lng": 23.772448299294336,
+    "status": "in_reparatie",
+    "confidence": 0.9356047952547669,
+    "description": "Mai multe gropi una după alta, greu de ocolit.",
+    "photoUrl": "/mock/groapa-5.jpg",
+    "street": "Strada Vișeu",
+    "area": "Catargiu, Craiova",
+    "history": [
+      "in_verificare",
+      "verificat",
+      "in_reparatie"
+    ],
+    "createdAt": "2026-10-15T19:14:50.593Z",
+    "historyAt": [
+      "2026-10-15T19:14:50.593Z",
+      "2026-10-17T04:57:40.184Z",
+      "2026-10-21T01:57:02.829Z"
+    ]
+  },
+  {
+    "id": "mock-6",
+    "lat": 44.322650692897845,
+    "lng": 23.791906122602523,
+    "status": "in_reparatie",
+    "confidence": 0.9883088221773505,
+    "description": "Groapă adâncă pe banda din dreapta, lângă stația de autobuz.",
+    "photoUrl": "/mock/groapa-6.jpg",
+    "street": "Strada Filantropiei 1",
+    "area": "Centru, Craiova",
+    "history": [
+      "in_verificare",
+      "verificat",
+      "in_reparatie"
+    ],
+    "createdAt": "2026-11-02T16:53:20.457Z",
+    "historyAt": [
+      "2026-11-02T16:53:20.457Z",
+      "2026-11-06T18:33:11.674Z",
+      "2026-11-09T16:17:38.956Z"
+    ]
+  },
+  {
+    "id": "mock-7",
+    "lat": 44.32991569753922,
+    "lng": 23.786462042126804,
+    "status": "in_verificare",
+    "confidence": 0.46032266062218696,
+    "description": "Groapă plină cu apă după ploaie, nu se vede adâncimea.",
+    "photoUrl": "/mock/groapa-1.jpg",
+    "street": "Strada George Enescu",
+    "area": "George Enescu, Craiova",
+    "history": [
+      "in_verificare"
+    ],
+    "createdAt": "2026-10-10T20:02:25.157Z",
+    "historyAt": [
+      "2026-10-10T20:02:25.157Z"
+    ]
+  },
+  {
+    "id": "mock-8",
+    "lat": 44.327637472653755,
+    "lng": 23.805955945644527,
+    "status": "respins",
+    "confidence": 0.24554625389864668,
+    "description": "Groapă plină cu apă după ploaie, nu se vede adâncimea.",
+    "photoUrl": "/mock/groapa-2.jpg",
+    "street": "Strada General Constantin Argetoianu 24A",
+    "area": "Brazda lui Novac, Craiova",
+    "history": [
+      "in_verificare",
+      "respins"
+    ],
+    "createdAt": null,
+    "historyAt": null
+  },
+  {
+    "id": "mock-9",
+    "lat": 44.31344263427984,
+    "lng": 23.770787397660314,
+    "status": "reparat",
+    "confidence": 0.7691802854463458,
+    "description": "Asfalt surpat pe o porțiune de aproximativ un metru.",
+    "photoUrl": "/mock/groapa-3.jpg",
+    "street": "Strada Fața Luncii",
+    "area": "Fața Luncii, Craiova",
+    "history": [
+      "in_verificare",
+      "verificat",
+      "in_reparatie",
+      "reparat"
+    ],
+    "createdAt": "2026-10-18T18:58:23.807Z",
+    "historyAt": [
+      "2026-10-18T18:58:23.807Z",
+      "2026-10-21T07:05:21.410Z",
+      "2026-10-24T04:31:16.465Z",
+      "2026-10-28T06:15:37.852Z"
+    ]
+  },
+  {
+    "id": "mock-10",
+    "lat": 44.30613385419361,
+    "lng": 23.79909887420479,
+    "status": "respins",
+    "confidence": 0.18358260015025735,
+    "description": "Capac de canal scufundat, cu asfalt rupt în jur.",
+    "photoUrl": "/mock/groapa-4.jpg",
+    "street": "Aleea Voinicului",
+    "area": "Ungureni, Craiova",
+    "history": [
+      "in_verificare",
+      "respins"
+    ],
+    "createdAt": null,
+    "historyAt": null
+  },
+  {
+    "id": "mock-11",
+    "lat": 44.33486534455884,
+    "lng": 23.807157540135083,
+    "status": "respins",
+    "confidence": 0.16784566833637654,
+    "description": null,
+    "photoUrl": "/mock/groapa-5.jpg",
+    "street": "Aleea 1 Depoului",
+    "area": "Brazda lui Novac, Craiova",
+    "history": [
+      "in_verificare",
+      "respins"
+    ],
+    "createdAt": null,
+    "historyAt": null
+  },
+  {
+    "id": "mock-12",
+    "lat": 44.33116500339284,
+    "lng": 23.827810632083565,
+    "status": "in_reparatie",
+    "confidence": 0.7561385161802172,
+    "description": null,
+    "photoUrl": "/mock/groapa-6.jpg",
+    "street": "Aleea 1 Teilor",
+    "area": "Bariera Vâlcii, Craiova",
+    "history": [
+      "in_verificare",
+      "verificat",
+      "in_reparatie"
+    ],
+    "createdAt": "2026-10-27T10:10:53.832Z",
+    "historyAt": [
+      "2026-10-27T10:10:53.832Z",
+      "2026-10-27T16:51:32.941Z",
+      "2026-10-31T13:07:11.706Z"
+    ]
+  },
+  {
+    "id": "mock-13",
+    "lat": 44.31660677995346,
+    "lng": 23.770056913513688,
+    "status": "respins",
+    "confidence": 0.340166871373076,
+    "description": "Asfalt surpat pe o porțiune de aproximativ un metru.",
+    "photoUrl": "/mock/groapa-1.jpg",
+    "street": "Strada Dorobanților",
+    "area": "Nisipuri Dorobănția, Craiova",
+    "history": [
+      "in_verificare",
+      "respins"
+    ],
+    "createdAt": null,
+    "historyAt": null
+  },
+  {
+    "id": "mock-14",
+    "lat": 44.33574645770527,
+    "lng": 23.820530047956854,
+    "status": "reparat",
+    "confidence": 0.8272149409353733,
+    "description": "Asfalt surpat pe o porțiune de aproximativ un metru.",
+    "photoUrl": "/mock/groapa-2.jpg",
+    "street": null,
+    "area": "Bariera Vâlcii, Craiova",
+    "history": [
+      "in_verificare",
+      "verificat",
+      "in_reparatie",
+      "reparat"
+    ],
+    "createdAt": "2026-10-27T05:22:15.384Z",
+    "historyAt": [
+      "2026-10-27T05:22:15.384Z",
+      "2026-10-28T04:39:47.675Z",
+      "2026-10-28T18:48:40.679Z",
+      "2026-10-30T23:18:01.925Z"
+    ]
+  },
+  {
+    "id": "mock-15",
+    "lat": 44.33373304988909,
+    "lng": 23.77293973670341,
+    "status": "in_reparatie",
+    "confidence": 0.7814101212657988,
+    "description": "Capac de canal scufundat, cu asfalt rupt în jur.",
+    "photoUrl": "/mock/groapa-3.jpg",
+    "street": "Strada Toporași 45",
+    "area": "Severinului, Craiova",
+    "history": [
+      "in_verificare",
+      "verificat",
+      "in_reparatie"
+    ],
+    "createdAt": "2026-10-15T06:20:24.312Z",
+    "historyAt": [
+      "2026-10-15T06:20:24.312Z",
+      "2026-10-16T05:47:42.610Z",
+      "2026-10-18T20:24:20.243Z"
+    ]
+  },
+  {
+    "id": "mock-16",
+    "lat": 44.31153755645174,
+    "lng": 23.779775801948272,
+    "status": "in_reparatie",
+    "confidence": 0.8377540250122547,
+    "description": null,
+    "photoUrl": "/mock/groapa-4.jpg",
+    "street": "Bulevardul Ilie Balaci",
+    "area": "Fața Luncii, Craiova",
+    "history": [
+      "in_verificare",
+      "verificat",
+      "in_reparatie"
+    ],
+    "createdAt": "2026-10-25T07:07:15.357Z",
+    "historyAt": [
+      "2026-10-25T07:07:15.357Z",
+      "2026-10-26T07:26:47.214Z",
+      "2026-10-27T10:08:21.644Z"
+    ]
+  },
+  {
+    "id": "mock-17",
+    "lat": 44.31311569670494,
+    "lng": 23.82478341714479,
+    "status": "in_verificare",
+    "confidence": 0.617561186789535,
+    "description": null,
+    "photoUrl": "/mock/groapa-5.jpg",
+    "street": "Calea București 126",
+    "area": "Sărari, Craiova",
+    "history": [
+      "in_verificare"
+    ],
+    "createdAt": "2026-11-02T12:46:13.947Z",
+    "historyAt": [
+      "2026-11-02T12:46:13.947Z"
+    ]
+  },
+  {
+    "id": "mock-18",
+    "lat": 44.308227719957,
+    "lng": 23.773307373053395,
+    "status": "in_reparatie",
+    "confidence": 0.980048237722367,
+    "description": "Groapă adâncă pe banda din dreapta, lângă stația de autobuz.",
+    "photoUrl": "/mock/groapa-6.jpg",
+    "street": "Strada Crângului",
+    "area": "Fața Luncii, Craiova",
+    "history": [
+      "in_verificare",
+      "verificat",
+      "in_reparatie"
+    ],
+    "createdAt": "2026-11-03T22:44:56.823Z",
+    "historyAt": [
+      "2026-11-03T22:44:56.823Z",
+      "2026-11-05T03:27:33.649Z",
+      "2026-11-07T05:52:46.204Z"
+    ]
+  },
+  {
+    "id": "mock-19",
+    "lat": 44.335436172457406,
+    "lng": 23.77653337287251,
+    "status": "in_verificare",
+    "confidence": 0.4618253774661571,
+    "description": "Asfalt surpat pe o porțiune de aproximativ un metru.",
+    "photoUrl": "/mock/groapa-1.jpg",
+    "street": "Strada Aristizza Romanescu",
+    "area": "Craiovița Nouă, Craiova",
+    "history": [
+      "in_verificare"
+    ],
+    "createdAt": "2026-10-16T21:35:44.298Z",
+    "historyAt": [
+      "2026-10-16T21:35:44.298Z"
+    ]
+  },
+  {
+    "id": "mock-20",
+    "lat": 44.31009286325518,
+    "lng": 23.772396490625106,
+    "status": "verificat",
+    "confidence": 0.8887874417938292,
+    "description": "Capac de canal scufundat, cu asfalt rupt în jur.",
+    "photoUrl": "/mock/groapa-2.jpg",
+    "street": "Bulevardul Ilie Balaci",
+    "area": "Fața Luncii, Craiova",
+    "history": [
+      "in_verificare",
+      "verificat"
+    ],
+    "createdAt": "2026-10-13T06:59:48.019Z",
+    "historyAt": [
+      "2026-10-13T06:59:48.019Z",
+      "2026-10-13T20:14:33.181Z"
+    ]
+  },
+  {
+    "id": "mock-21",
+    "lat": 44.32091158958524,
+    "lng": 23.810095361405985,
+    "status": "respins",
+    "confidence": 0.24721130687743426,
+    "description": null,
+    "photoUrl": "/mock/groapa-3.jpg",
+    "street": "Strada Vasile Alecsandri 74",
+    "area": "Rovine, Craiova",
+    "history": [
+      "in_verificare",
+      "respins"
+    ],
+    "createdAt": null,
+    "historyAt": null
+  },
+  {
+    "id": "mock-22",
+    "lat": 44.304820355492645,
+    "lng": 23.790179114616475,
+    "status": "verificat",
+    "confidence": 0.8519448314420879,
+    "description": "Groapă plină cu apă după ploaie, nu se vede adâncimea.",
+    "photoUrl": "/mock/groapa-4.jpg",
+    "street": "Strada Tabaci 1",
+    "area": "1 Mai, Craiova",
+    "history": [
+      "in_verificare",
+      "verificat"
+    ],
+    "createdAt": "2026-10-23T06:52:38.290Z",
+    "historyAt": [
+      "2026-10-23T06:52:38.290Z",
+      "2026-10-26T11:22:57.303Z"
+    ]
+  },
+  {
+    "id": "mock-23",
+    "lat": 44.31243509435654,
+    "lng": 23.774227758911437,
+    "status": "in_verificare",
+    "confidence": 0.5565014731464908,
+    "description": "Groapă plină cu apă după ploaie, nu se vede adâncimea.",
+    "photoUrl": "/mock/groapa-5.jpg",
+    "street": "Aleea 1 Drumul Fabricii",
+    "area": "Fața Luncii, Craiova",
+    "history": [
+      "in_verificare"
+    ],
+    "createdAt": "2026-11-11T18:09:39.219Z",
+    "historyAt": [
+      "2026-11-11T18:09:39.219Z"
+    ]
+  },
+  {
+    "id": "mock-24",
+    "lat": 44.309495570922266,
+    "lng": 23.81072790809907,
+    "status": "in_verificare",
+    "confidence": 0.5069435769412667,
+    "description": "Fisuri mari care s-au transformat în groapă.",
+    "photoUrl": "/mock/groapa-6.jpg",
+    "street": "Strada General Dragalina 60A",
+    "area": "Siloz, Craiova",
+    "history": [
+      "in_verificare"
+    ],
+    "createdAt": "2026-11-09T18:11:50.710Z",
+    "historyAt": [
+      "2026-11-09T18:11:50.710Z"
+    ]
+  },
+  {
+    "id": "mock-25",
+    "lat": 44.331395078177565,
+    "lng": 23.82614219848532,
+    "status": "in_verificare",
+    "confidence": 0.6411585861165077,
+    "description": null,
+    "photoUrl": "/mock/groapa-1.jpg",
+    "street": "Aleea 4 Teilor",
+    "area": "Bariera Vâlcii, Craiova",
+    "history": [
+      "in_verificare"
+    ],
+    "createdAt": "2026-11-09T18:26:37.230Z",
+    "historyAt": [
+      "2026-11-09T18:26:37.230Z"
+    ]
+  },
+  {
+    "id": "mock-26",
+    "lat": 44.314202354912645,
+    "lng": 23.829461189722643,
+    "status": "in_verificare",
+    "confidence": 0.505261683720164,
+    "description": "Capac de canal scufundat, cu asfalt rupt în jur.",
+    "photoUrl": "/mock/groapa-2.jpg",
+    "street": "Calea București",
+    "area": "Lăpuș - Argeș, Craiova",
+    "history": [
+      "in_verificare"
+    ],
+    "createdAt": "2026-11-06T22:17:27.538Z",
+    "historyAt": [
+      "2026-11-06T22:17:27.538Z"
+    ]
+  },
+  {
+    "id": "mock-27",
+    "lat": 44.318727482190354,
+    "lng": 23.817195568401367,
+    "status": "respins",
+    "confidence": 0.15616770229535176,
+    "description": null,
+    "photoUrl": "/mock/groapa-3.jpg",
+    "street": "Strada George Fotino 10",
+    "area": "Rovine, Craiova",
+    "history": [
+      "in_verificare",
+      "respins"
+    ],
+    "createdAt": null,
+    "historyAt": null
+  },
+  {
+    "id": "mock-28",
+    "lat": 44.3123193395948,
+    "lng": 23.77657654147595,
+    "status": "respins",
+    "confidence": 0.1037193859484978,
+    "description": "Asfalt surpat pe o porțiune de aproximativ un metru.",
+    "photoUrl": "/mock/groapa-4.jpg",
+    "street": "Strada Lăstăriș",
+    "area": "Fața Luncii, Craiova",
+    "history": [
+      "in_verificare",
+      "respins"
+    ],
+    "createdAt": null,
+    "historyAt": null
+  },
+  {
+    "id": "mock-29",
+    "lat": 44.31521207593288,
+    "lng": 23.773538111299278,
+    "status": "verificat",
+    "confidence": 0.7645024752616882,
+    "description": "Capac de canal scufundat, cu asfalt rupt în jur.",
+    "photoUrl": "/mock/groapa-5.jpg",
+    "street": "Strada Drumului Jiului 10",
+    "area": "Fața Luncii, Craiova",
+    "history": [
+      "in_verificare",
+      "verificat"
+    ],
+    "createdAt": "2026-11-18T00:14:58.934Z",
+    "historyAt": [
+      "2026-11-18T00:14:58.934Z",
+      "2026-11-18T12:00:00.000Z"
+    ]
+  },
+  {
+    "id": "mock-30",
+    "lat": 44.31213479089923,
+    "lng": 23.79951027617324,
+    "status": "verificat",
+    "confidence": 0.8827605402655899,
+    "description": "Capac de canal scufundat, cu asfalt rupt în jur.",
+    "photoUrl": "/mock/groapa-6.jpg",
+    "street": "Strada Alexandru Macedonski 51",
+    "area": "Ungureni, Craiova",
+    "history": [
+      "in_verificare",
+      "verificat"
+    ],
+    "createdAt": "2026-11-15T05:53:55.045Z",
+    "historyAt": [
+      "2026-11-15T05:53:55.045Z",
+      "2026-11-17T01:55:29.049Z"
+    ]
+  }
+]

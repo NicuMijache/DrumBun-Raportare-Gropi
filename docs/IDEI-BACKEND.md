@@ -19,7 +19,7 @@ respingere, ca să afle **de ce** i-a fost respins raportul.
 **Ce rămâne:**
 - frontend: afișarea notei în istoricul din `ReportDetail.tsx` (câteva linii, aceeași formă ca în Dashboard);
 - backend: nota se salvează în `ReportStatusHistory.Note` și se trimite în `statusHistory`;
-- de decis: o vede doar autorul sau toți cei care deschid raportul? (propunere: doar autorul și moderatorii);
+- **decis 2026-12-02:** o văd **doar autorul și moderatorii** (pentru ceilalți, `note` vine `null`);
 - opțional: notificare pentru autor când statusul raportului lui se schimbă (e-mail sau în aplicație).
 
 ## 2. Ștergerea automată a rapoartelor respinse după 24 de ore (decisă 2026-12-01)

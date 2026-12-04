@@ -1,0 +1,38 @@
+using DrumBun.Api.Domain;
+using DrumBun.Api.Infrastructure.Detection;
+using DrumBun.Api.Infrastructure.Geocoding;
+
+namespace DrumBun.Api.Tests;
+
+// Înlocuitori pentru serviciile externe în testele de integrare: scorul și adresa le alege testul, iar testele
+// nu ies niciodată pe internet (Nominatim). Funcționează pentru că API-ul depinde doar de interfețe.
+
+/// <summary>Detector cu scorul ales de test; numără apelurile.</summary>
+public sealed class StubDetector : IDetector
+{
+    public double Score { get; set; } = 0.9;
+    public int Calls { get; private set; }
+
+    public Task<double> ScoreAsync(ReadOnlyMemory<byte> photo, CancellationToken ct)
+    {
+        Calls++;
+        return Task.FromResult(Score);
+    }
+}
+
+/// <summary>Geocodor cu adresa aleasă de test (null = „n-a găsit nimic”); numără apelurile.</summary>
+public sealed class StubGeocoder : IGeocoder
+{
+    public static readonly Address Default = new("Strada Olteț 7", "Centru, Craiova");
+
+    public Address? Result { get; set; } = Default;
+    public int Calls { get; private set; }
+    public (double Lat, double Lng)? LastPoint { get; private set; }
+
+    public Task<Address?> ReverseAsync(double lat, double lng, CancellationToken ct)
+    {
+        Calls++;
+        LastPoint = (lat, lng);
+        return Task.FromResult(Result);
+    }
+}
