@@ -5,7 +5,9 @@
 > **Document viu.** Se actualizează la fiecare schimbare care atinge backend-ul: contract API,
 > reguli de business, model de date, autentificare. Ultima actualizare: **2026-12-04**
 > (crearea raportului: `POST /api/reports` cu poza, detectorul fals, pragurile în configurare, adresa prin
-> Nominatim cu cache; codurile `PhotoRequired`, `PhotoTooLarge`, `UnsupportedPhotoType`).
+> Nominatim cu cache; codurile `PhotoRequired`, `PhotoTooLarge`, `UnsupportedPhotoType`; confirmările, cu 404 pentru
+> respinsul altcuiva, aplicat și în mock; moderarea, cu codul `400 InvalidStatus` și 409 la doi moderatori simultan;
+> job-ul care șterge respinsele la 24 h, la fiecare 10 minute).
 > Planul pe pași: `docs/HANDOFF-backend.md`; structura backend-ului explicată: `backend/STRUCTURA.md`.
 >
 > Sursa de adevăr pentru tipuri rămâne `frontend/src/api/types.ts`; mock-ul din
@@ -28,7 +30,7 @@ Platforma e demonstrativă, neoficială (nu e o sesizare către primărie).
 | Folder | Tehnologie | Stare |
 |---|---|---|
 | `frontend/` | React 19 + TypeScript + Vite, Tailwind 4, Motion, MapLibre (react-map-gl), TanStack Query | **gata**, rulează pe mock |
-| `backend/` | ASP.NET Core Web API (.NET 10, Controllers), ASP.NET Core Identity, EF Core 10 + Npgsql + NetTopologySuite, PostgreSQL 18 + PostGIS 3.7 (local, fără Docker) | în lucru: conturi, citirea și crearea rapoartelor gata; urmează confirmările, moderarea, job-ul (plan: `docs/HANDOFF-backend.md`, pornire: `backend/README.md`) |
+| `backend/` | ASP.NET Core Web API (.NET 10, Controllers), ASP.NET Core Identity, EF Core 10 + Npgsql + NetTopologySuite, PostgreSQL 18 + PostGIS 3.7 (local, fără Docker) | în lucru: conturi, rapoarte, confirmări, moderare și ștergerea respinselor gata; urmează legarea frontend-ului, Google (plan: `docs/HANDOFF-backend.md`, pornire: `backend/README.md`) |
 | `ml-service/` | Python + FastAPI + YOLO | de făcut (există `gropi_colab.ipynb`, set de test în `gropi_test/`) |
 
 Fluxul: browser → backend (cookie de sesiune) → PostgreSQL/PostGIS; backend → ml-service (poza) → scor.
@@ -65,7 +67,7 @@ backend real cu `VITE_USE_MOCK=false`.
   `frontend/src/api/mock/data.ts`, identice (același generator pseudo-aleator, portat în `Data/DemoReports.cs` și
   verificat câmp cu câmp față de un instantaneu generat din `data.ts`). Ca în mock, contul demo deține primele 4 și
   prima respinsă; restul au autor `cetatean@gropi.ro`, iar confirmările vin de la `cetatean01`…`cetatean22@gropi.ro`
-  (conturi fără parolă: nu se pot loga). Respinsele sunt create „acum 3–21 h”, deci după 24 h se șterg (pasul 9);
+  (conturi fără parolă: nu se pot loga). Respinsele sunt create „acum 3–21 h”, deci după 24 h le șterge job-ul;
   pentru un demo nou: `DELETE FROM "Reports";` în baza `drumbun` și repornirea API-ului.
 
 ## 4. Statusuri și decizia automată
@@ -87,6 +89,14 @@ in_verificare → verificat → in_reparatie → reparat
   `REJECTED_TTL_HOURS` în `types.ts`), cu poza, istoricul și confirmările lor. Până atunci autorul le vede
   (în `/mine` și în `GET /api/reports/{id}`), ca să afle că au fost respinse, iar moderatorul le mai poate
   aproba (`respins → verificat`). Pe server: un job periodic (ex. `BackgroundService`, la fiecare oră).
+  **Implementat (2026-12-04):** `Background/RejectedReportsCleanupJob` rulează la pornirea API-ului și apoi la
+  fiecare **10 minute** (`RejectedCleanup:IntervalMinutes`); logica e în `Services/RejectedReportsCleanup`. Se șterge
+  un raport respins acum, a cărui **ultimă** intrare `respins` din istoric are cel puțin 24 h (ca `deletionTime` din
+  `lib/status.ts`: exact la 24 h, nu cu o milisecundă înainte). Condiția se verifică din nou chiar în comanda
+  `DELETE`, deci un raport aprobat de moderator în ultima clipă nu se mai șterge. Istoricul și confirmările se șterg în
+  cascadă (cheile străine), poza de pe disc după aceea (pozele demo `/mock/...` nu sunt ale serverului și se ignoră).
+  Diferență față de mock: mock-ul șterge la fiecare citire; serverul, cel mult 10 minute mai târziu (frontend-ul arată
+  atunci „Se șterge automat în mai puțin de o oră”). O eroare într-o rulare (ex. baza oprită) nu oprește job-ul.
   Momentul respingerii = ultima intrare `respins` din `statusHistory`.
 
 **Schimbările de status făcute de moderator** (adăugat 2026-12-01; sursa: `STATUS_TRANSITIONS` din `types.ts`):
@@ -169,6 +179,15 @@ Autorul unui raport (`AuthorId`) **nu** se trimite niciodată; frontend-ul prime
 | POST | `/api/reports/{id}/confirm` | `ConfirmationState`; 403 `OwnReport`, 409 `StatusNotConfirmable`, 404 |
 | DELETE | `/api/reports/{id}/confirm` | `ConfirmationState` (idempotent) |
 
+**Detalii de implementare pentru confirmări** (2026-12-04, `ConfirmationService`):
+- Ordinea verificărilor: raportul trebuie să existe **și să fie vizibil** pentru utilizator, altfel 404 (un respins al
+  altcuiva „nu există”, ca la `GET {id}`; regula s-a adăugat și în mock); apoi `OwnReport` (403), apoi
+  `StatusNotConfirmable` (409). Un moderator care confirmă un respins primește deci 409, nu 404.
+- `confirmations` și `confirmedByMe` din răspuns se citesc din bază după salvare (includ și confirmările altora).
+- Cereri simultane ale aceleiași persoane (ex. dublu-click): cheia primară `(ReportId, UserId)` lasă să treacă una
+  singură; celelalte primesc același răspuns 200, nu o eroare. La fel la `DELETE` (rândul șters deja de altă cerere).
+- Retragerea merge pentru orice status (și după ce groapa e reparată); pe propriul raport întoarce starea, fără eroare.
+
 **Detalii de implementare pentru citire** (2026-12-02, `ReportsController` + `ReportQueryService`):
 - `bbox`: 4 numere „minLng,minLat,maxLng,maxLat” (punct zecimal), altfel **400 `InvalidBBox`**. Valorile din afara
   [-180, 180] sunt acceptate (harta le trimite când e micșorată mult). Filtrul e „punct în dreptunghiul lng/lat”
@@ -211,6 +230,22 @@ Autorul unui raport (`AuthorId`) **nu** se trimite niciodată; frontend-ul prime
 |---|---|---|
 | GET | `/api/moderation/reports?status=` | `ModerationReport[]`: toate rapoartele (inclusiv respinse), opțional doar cu un status; sortate după `priority` descrescător, apoi cele mai noi primele |
 | POST | `/api/moderation/reports/{id}/status` | corp `ChangeStatusInput` → `Report`; 409 `InvalidTransition`, 404 |
+
+**Detalii de implementare pentru moderare** (2026-12-04, `ModerationController` + `ModerationService`):
+- `status` (în filtru și în corp) e textul din contract (`in_verificare`, …); gol în filtru = toate; alt text (ex.
+  `Pending`, `xyz`) sau lipsă în corp → **400 `InvalidStatus`** (cod nou; mock-ul întorcea o listă goală, dar
+  frontend-ul trimite doar statusuri valide).
+- Lista: toate rapoartele (inclusiv respinse), `priority` calculată în C# (`PriorityCalculator`, ca
+  `lib/priority.ts`), sortate după prioritate descrescător, apoi `createdAt` descrescător, apoi după `id`.
+- Schimbarea statusului: întâi trecerea (409 `InvalidTransition`), apoi nota (`Trim()`, goală → `null`, peste 300 →
+  400 `NoteTooLong`). Se salvează și moderatorul (`ChangedById`), care nu se trimite în răspuns. Răspunsul e raportul
+  recitit din bază (cu nota, vizibilă pentru moderator).
+- **Doi moderatori în același timp:** `Reports` are o versiune a rândului (coloana de sistem `xmin` din PostgreSQL,
+  concurență optimistă, migrația `AddReportVersion`, fără SQL). Dacă raportul s-a schimbat între citire și salvare,
+  nu se salvează nimic și răspunsul e **409 `InvalidTransition`**: exact cazul pe care frontend-ul îl tratează deja
+  („altcineva a schimbat statusul între timp”, reîncarcă lista).
+- `403 NotModerator` vine acum cu codul în `errors` (înainte de 2026-12-04 corpul răspunsului îl pierdea; toate
+  erorile cu cod se scriu acum într-un singur loc, `Infrastructure/ApiProblem.cs`).
 
 ### Cont
 
@@ -276,7 +311,8 @@ Autorul unui raport (`AuthorId`) **nu** se trimite niciodată; frontend-ul prime
 
 ## 7. Modelul de date (PostgreSQL + PostGIS)
 
-Implementat în `backend/DrumBun.Api/Data/AppDbContext.cs`; migrații: `InitialReports`, `AddIdentity` (2026-12-02).
+Implementat în `backend/DrumBun.Api/Data/AppDbContext.cs`; migrații: `InitialReports`, `AddIdentity`, `AddMapIndex`
+(2026-12-02), `AddReportVersion` (2026-12-04: `xmin` ca versiune a rândului, fără coloană nouă).
 Cheile străine spre conturi: `Reports.AuthorId` → `Restrict` (un cont cu rapoarte nu se șterge din greșeală),
 `ReportStatusHistory.ChangedById` → `SetNull` (istoricul rămâne), `ReportConfirmations.UserId` → `Cascade`.
 
@@ -342,19 +378,22 @@ Interogări PostGIS utile:
 | 2026-12-02 | Conturi implementate (Identity + `/api/auth/*`, fără Google): cookie `DrumBun.Auth`, 5 logări/minut/IP, `DuplicateUserName` → `DuplicateEmail`, conturile demo din mock; FK-uri spre `AspNetUsers` (Restrict / SetNull / Cascade) |
 | 2026-12-02 | Citirea rapoartelor implementată (bbox / {id} / mine / nearby): cod nou `400 InvalidBBox`; bbox ca dreptunghi lng/lat pe `geometry` (migrația `AddMapIndex`), nearby pe `geography` (metri); orele cu 3 zecimale ca în JavaScript; cele 30 de gropi demo identice cu mock-ul |
 
+| 2026-12-04 | Ștergerea respinselor implementată: `BackgroundService` la pornire + la fiecare 10 minute, 24 h de la ultima respingere, condiția verificată din nou în `DELETE`, cu poza |
+| 2026-12-04 | Moderarea implementată: cod nou `400 InvalidStatus`; doi moderatori simultan → 409 `InvalidTransition` (concurență optimistă cu `xmin`); corpul lui `403 NotModerator` reparat (`errors.NotModerator` lipsea) |
+| 2026-12-04 | Confirmările implementate (`ConfirmationService`): 404 și pentru respinsul altcuiva la `POST`/`DELETE .../confirm` (ca la `GET {id}`; aplicat și în mock), cererile simultane tratate prin cheia primară |
 | 2026-12-04 | Crearea raportului implementată: 201 + `Location`; tipul pozei după conținut, max. 5 MB; codurile `PhotoRequired` (400), `PhotoTooLarge` (413), `UnsupportedPhotoType` (415); pozele pe disc, servite cu login la `/api/photos/{guid}.ext`; detector fals + praguri în `appsettings.json` (`Detection`); adresa prin Nominatim cu cache (4 zecimale, 7 zile), 1 cerere/s, timeout 5 s → `null`; coordonatele din formular citite cu punct zecimal |
 
 ## 9. De făcut în backend (lista de pornire)
 
 - [x] Proiect ASP.NET Core + Identity (cookie) + EF Core cu PostgreSQL/PostGIS (NetTopologySuite).
-- [ ] Endpoint-urile din secțiunea 5, cu `[Authorize]`, cu aceleași coduri de eroare.
+- [x] Endpoint-urile din secțiunea 5, cu `[Authorize]`, cu aceleași coduri de eroare (fără login Google).
 - [ ] Login Google (extern) + redirect înapoi la frontend.
 - [x] Upload poză (stocare locală, servită la `/api/photos/...`), validare tip (JPEG / PNG / WebP) și mărime (max. 5 MB).
 - [ ] Client HTTP către ml-service (`YoloDetector`); [x] praguri 0,75 / 0,40 din configurare.
 - [x] Tabelele de status și confirmări; `confirmedByMe` / `isMine` calculate per utilizator.
 - [x] Geocodare cu cache la `POST /api/reports` pentru `address`; [ ] endpoint-ul proxy pentru frontend (pasul 10).
 - [x] Rol Moderator (seed: un cont de moderator) + `isModerator` în `User`.
-- [ ] `GET /api/moderation/reports` (prioritatea calculată în SQL sau în C#) și `POST .../status` cu
+- [x] `GET /api/moderation/reports` (prioritatea calculată în C#) și `POST .../status` cu
       verificarea tranzițiilor și nota în `ReportStatusHistory`.
-- [ ] Job periodic: ștergerea rapoartelor respinse de peste 24 h (cu poza și confirmările).
+- [x] Job periodic: ștergerea rapoartelor respinse de peste 24 h (cu poza și confirmările).
 - [ ] Ideile amânate pentru backend: [`docs/IDEI-BACKEND.md`](IDEI-BACKEND.md).

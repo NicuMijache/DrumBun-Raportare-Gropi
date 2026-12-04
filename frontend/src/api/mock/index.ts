@@ -66,6 +66,13 @@ function findOr404(id: string): StoredReport {
   return r
 }
 
+/** Raportul, dacă există și utilizatorul are voie să-l vadă; altfel 404 (ca pe server). */
+function findVisibleOr404(id: string, userId: string): StoredReport {
+  const r = findOr404(id)
+  if (!canSee(r, userId)) throw new ApiError(404, 'Raportul nu a fost găsit.')
+  return r
+}
+
 /**
  * Ca job-ul periodic de pe server: rapoartele respinse de peste 24 h se șterg, cu tot cu confirmările.
  * În mock rulează la fiecare citire, nu la oră fixă (efectul e același pentru cine folosește aplicația).
@@ -113,9 +120,7 @@ export const mockApi: Api = {
     await delay()
     purgeExpiredRejected()
     const userId = requireUserId()
-    const r = findOr404(id)
-    if (!canSee(r, userId)) throw new ApiError(404, 'Raportul nu a fost găsit.')
-    return view(r, userId)
+    return view(findVisibleOr404(id, userId), userId)
   },
 
   async getMyReports() {
@@ -143,7 +148,7 @@ export const mockApi: Api = {
   async confirmReport(id): Promise<ConfirmationState> {
     await delay(300, 700)
     const userId = requireUserId()
-    const r = findOr404(id)
+    const r = findVisibleOr404(id, userId)
     // Aceleași reguli ca pe server: nu-ți confirmi propria groapă; doar statusuri „active”.
     if (authorOf.get(id) === userId) throw new ApiError(403, 'Nu îți poți confirma propria groapă.', { OwnReport: [''] })
     if (!CONFIRMABLE.includes(r.status))
@@ -157,7 +162,7 @@ export const mockApi: Api = {
   async unconfirmReport(id): Promise<ConfirmationState> {
     await delay(300, 700)
     const userId = requireUserId()
-    findOr404(id)
+    findVisibleOr404(id, userId)
     const set = confirmedBy.get(id) ?? new Set<string>()
     set.delete(userId)
     return { confirmations: set.size, confirmedByMe: false }

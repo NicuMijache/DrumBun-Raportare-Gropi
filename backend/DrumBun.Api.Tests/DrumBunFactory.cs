@@ -1,3 +1,4 @@
+using DrumBun.Api.Background;
 using DrumBun.Api.Data;
 using DrumBun.Api.Infrastructure.Detection;
 using DrumBun.Api.Infrastructure.Geocoding;
@@ -12,8 +13,8 @@ namespace DrumBun.Api.Tests;
 
 /// <summary>
 /// Pornește API-ul în memorie pentru testele de integrare, legat de baza separată drumbun_test,
-/// ca testele să nu atingă niciodată datele aplicației. Pozele merg într-un folder temporar, iar detectorul și
-/// geocodarea sunt înlocuite cu variante de test (fără internet).
+/// ca testele să nu atingă niciodată datele aplicației. Pozele merg într-un folder temporar, detectorul și
+/// geocodarea sunt înlocuite cu variante de test (fără internet), iar job-ul de ștergere nu pornește singur.
 /// </summary>
 public sealed class DrumBunFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
@@ -46,6 +47,9 @@ public sealed class DrumBunFactory : WebApplicationFactory<Program>, IAsyncLifet
             services.AddSingleton<IDetector>(Detector);
             services.RemoveAll<IGeocoder>();
             services.AddSingleton<IGeocoder>(Geocoder);
+            // Fără job-ul automat de ștergere: ar putea șterge date în mijlocul altor teste.
+            // Ștergerea se testează direct (RejectedReportsCleanupTests, RejectedReportsCleanupJobTests).
+            services.Remove(services.Single(d => d.ImplementationType == typeof(RejectedReportsCleanupJob)));
         });
     }
 

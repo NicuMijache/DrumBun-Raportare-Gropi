@@ -129,6 +129,16 @@ describe('moderare', () => {
 })
 
 describe('vizibilitate (decis 2026-12-02)', () => {
+  it('un respins al altcuiva nu se poate nici confirma, nici retrage: 404 (decis 2026-12-04)', async () => {
+    await call(api.login(MODERATOR))
+    const rejected = await call(api.getModerationReports('respins'))
+    await call(api.login(DEMO))
+    const mine = new Set((await call(api.getMyReports())).map((r) => r.id))
+    const others = rejected.find((r) => !mine.has(r.id))!
+    await expectError(api.confirmReport(others.id), 404)
+    await expectError(api.unconfirmReport(others.id), 404)
+  })
+
   it('harta nu primește rapoarte respinse; un respins al altcuiva dă 404', async () => {
     await call(api.login(DEMO))
     expect((await allReports()).some((r) => r.status === 'respins')).toBe(false)

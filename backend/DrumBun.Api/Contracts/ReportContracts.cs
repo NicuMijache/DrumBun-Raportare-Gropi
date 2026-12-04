@@ -59,3 +59,6 @@ public sealed record FeatureCollectionDto(IReadOnlyList<FeatureDto> Features)
     public static FeatureCollectionDto From(IEnumerable<ReportDto> reports) => new(
         reports.Select(r => new FeatureDto(new PointGeometryDto([r.Lng, r.Lat]), r)).ToList());
 }
+
+/// <summary>Răspunsul la confirmare / retragere (ConfirmationState în types.ts).</summary>
+public sealed record ConfirmationStateDto(int Confirmations, bool ConfirmedByMe);

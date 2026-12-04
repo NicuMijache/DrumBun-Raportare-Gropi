@@ -9,7 +9,8 @@ namespace DrumBun.Api.Controllers;
 [ApiController]
 [Route("api/reports")]
 [Authorize]
-public sealed class ReportsController(ReportQueryService queries, ReportService reports) : ControllerBase
+public sealed class ReportsController(
+    ReportQueryService queries, ReportService reports, ConfirmationService confirmations) : ControllerBase
 {
     /// <summary>GET /api/reports?bbox=minLng,minLat,maxLng,maxLat → GeoJSON, fără rapoartele respinse.</summary>
     [HttpGet]
@@ -47,4 +48,17 @@ public sealed class ReportsController(ReportQueryService queries, ReportService 
         var report = await reports.CreateAsync(input, Viewer.From(User), ct);
         return CreatedAtAction(nameof(ById), new { id = report.Id }, report);
     }
+
+    /// <summary>
+    /// POST /api/reports/{id}/confirm, „Am văzut-o și eu” → { confirmations, confirmedByMe };
+    /// 403 OwnReport, 409 StatusNotConfirmable, 404. A doua confirmare a aceleiași persoane nu mai crește numărul.
+    /// </summary>
+    [HttpPost("{id:guid}/confirm")]
+    public async Task<ActionResult<ConfirmationStateDto>> Confirm(Guid id, CancellationToken ct) =>
+        await confirmations.ConfirmAsync(id, Viewer.From(User), ct) is { } state ? state : NotFound();
+
+    /// <summary>DELETE /api/reports/{id}/confirm → retrage confirmarea (idempotent); 404 dacă raportul nu e vizibil.</summary>
+    [HttpDelete("{id:guid}/confirm")]
+    public async Task<ActionResult<ConfirmationStateDto>> Unconfirm(Guid id, CancellationToken ct) =>
+        await confirmations.UnconfirmAsync(id, Viewer.From(User), ct) is { } state ? state : NotFound();
 }

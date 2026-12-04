@@ -277,6 +277,33 @@ public sealed class ReportTests
     }
 
     [Fact]
+    public void Unconfirm_RemovesOnlyThatPerson_AndIsIdempotent()
+    {
+        var report = NewReport();
+        report.Confirm("cetatean-1", Now);
+        report.Confirm("cetatean-2", Now);
+
+        report.Unconfirm("cetatean-1");
+        report.Unconfirm("cetatean-1"); // a doua oară nu schimbă nimic
+        report.Unconfirm("n-a-confirmat");
+
+        Assert.Equal("cetatean-2", Assert.Single(report.Confirmations).UserId);
+    }
+
+    [Fact]
+    public void Unconfirm_WorksAfterThePotholeIsRepaired()
+    {
+        var report = NewReport(ReportStatus.Verified);
+        report.Confirm("cetatean-1", Now);
+        report.ChangeStatus(ReportStatus.InRepair, null, "moderator", Now);
+        report.ChangeStatus(ReportStatus.Repaired, null, "moderator", Now);
+
+        report.Unconfirm("cetatean-1");
+
+        Assert.Empty(report.Confirmations);
+    }
+
+    [Fact]
     public void StatusHistory_IsInChronologicalOrder()
     {
         var report = NewReport(ReportStatus.Verified);

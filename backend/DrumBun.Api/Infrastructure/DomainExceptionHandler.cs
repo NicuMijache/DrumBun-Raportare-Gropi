@@ -14,10 +14,7 @@ public sealed class DomainExceptionHandler : IExceptionHandler
     {
         if (exception is not DomainException error) return false; // altă eroare: 500, tratată implicit
 
-        await Results.ValidationProblem(
-                new Dictionary<string, string[]> { [error.Code] = [error.Message] },
-                statusCode: error.StatusCode)
-            .ExecuteAsync(http);
+        await ApiProblem.WriteAsync(http, error.StatusCode, error.Code, error.Message);
         return true;
     }
 }

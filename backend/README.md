@@ -43,7 +43,8 @@ Cum e organizat codul și de ce (pentru prezentare): [`STRUCTURA.md`](STRUCTURA.
 În Development, la pornire se creează rolul `Moderator` și conturile demo (aceleași ca în mock-ul din frontend):
 `demo@gropi.ro` / `Demo1234!` (cetățean) și `moderator@gropi.ro` / `Moderator1!` (moderator).
 Într-o bază fără rapoarte se adaugă și cele 30 de gropi demo, identice cu cele din mock. Respinsele dintre ele se
-șterg automat după 24 h; pentru un demo nou: `DELETE FROM "Reports";` în baza `drumbun`, apoi repornește API-ul.
+șterg automat după 24 h (job-ul rulează la pornire și apoi la fiecare 10 minute, `RejectedCleanup:IntervalMinutes`);
+pentru un demo nou, cu respinse proaspete: `DELETE FROM "Reports";` în baza `drumbun`, apoi repornește API-ul.
 
 Testele pornesc mereu de la aceleași 30 de gropi demo (le recreează în `drumbun_test` la începutul rulării).
 Dacă se schimbă `frontend/src/api/mock/data.ts`, instantaneul `DrumBun.Api.Tests/Data/demo-reports.expected.json`
@@ -75,12 +76,13 @@ backend/
 ├── database/                setup.sql (baza), set-connection-secrets.ps1 (user-secrets)
 ├── DrumBun.Api/
 │   ├── Program.cs           compunerea aplicației: servicii (DI) și rute
-│   ├── Controllers/         AuthController (/api/auth/*), ReportsController (/api/reports/*), PhotosController
+│   ├── Controllers/         AuthController, ReportsController, PhotosController, ModerationController (/api/moderation/*)
 │   ├── Contracts/           cererile și răspunsurile (= tipurile din frontend/src/api/types.ts), GeoJSON, formatul orelor
 │   ├── Domain/              AppUser, Report (regulile de status, vizibilitate, confirmare), GeoPoint, DomainException
-│   ├── Services/            ReportService (crearea), ReportQueryService (citirea), PhotoRules, ReportMapping, ...
+│   ├── Services/            ReportService, ReportQueryService, ConfirmationService, ModerationService, PhotoRules, ...
+│   ├── Background/          RejectedReportsCleanupJob (șterge respinsele la 24 h, la fiecare 10 minute)
 │   ├── Infrastructure/      Security/ (Identity, limita de logare), Storage/ (pozele), Detection/ (detectorul),
-│   │                        Geocoding/ (Nominatim + cache), DomainExceptionHandler
+│   │                        Geocoding/ (Nominatim + cache), DomainExceptionHandler + ApiProblem (erorile)
 │   └── Data/                AppDbContext, Migrations/, DatabaseStartup, DbSeeder, DemoReports (cele 30 de gropi demo)
 └── DrumBun.Api.Tests/       DrumBunFactory (API-ul în memorie, pe drumbun_test) + teste unitare și de integrare
 ```

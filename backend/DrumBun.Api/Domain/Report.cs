@@ -152,6 +152,16 @@ public class Report
         _confirmations.Add(new ReportConfirmation(userId, now));
     }
 
+    /// <summary>
+    /// Retragerea confirmării. Merge oricând (și după ce groapa a fost reparată); dacă persoana n-a confirmat,
+    /// nu se schimbă nimic (cererea e idempotentă: repetată, are același rezultat).
+    /// </summary>
+    public void Unconfirm(string userId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+        _confirmations.RemoveAll(c => c.UserId == userId);
+    }
+
     private static string? Truncate(string? text, int maxLength) =>
         text is { Length: var n } && n > maxLength ? text[..maxLength] : text;
 

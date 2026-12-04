@@ -54,6 +54,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             // double precision (nu real): valorile rămân identice cu cele din JavaScript, deci și prioritatea.
             report.Property(r => r.Confidence).HasColumnType("double precision");
 
+            // Versiunea rândului, pentru moderatori care schimbă statusul în același timp (concurență optimistă):
+            // la salvare, EF verifică „WHERE xmin = versiunea citită”; dacă între timp altcineva a modificat raportul,
+            // nu se salvează nimic (409). xmin e o coloană de sistem pe care PostgreSQL o are deja în orice tabel,
+            // deci nu se adaugă nicio coloană. Proprietate „shadow”: există doar pentru EF, nu în clasa Report.
+            report.Property<uint>("Version").IsRowVersion();
+
             // Proprietăți calculate în C#, nu coloane.
             report.Ignore(r => r.Lat);
             report.Ignore(r => r.Lng);

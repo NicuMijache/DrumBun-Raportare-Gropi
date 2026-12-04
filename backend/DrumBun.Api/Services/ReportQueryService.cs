@@ -23,8 +23,9 @@ public sealed class ReportQueryService(AppDbContext db)
         // dreptunghi” (&&), exact ca mock-ul, și merge și pentru valori în afara [-180, 180] (hartă micșorată).
         // Valorile intră ca parametri SQL (nu lipite în text): fără risc de SQL injection.
         // Indexul IX_Reports_Location_Geometry (migrația AddMapIndex) face căutarea rapidă.
+        // xmin (versiunea rândului, vezi AppDbContext) e o coloană de sistem: „*” nu o include, deci o cerem explicit.
         var inBox = db.Reports.FromSql($"""
-            SELECT * FROM "Reports"
+            SELECT *, xmin FROM "Reports"
             WHERE "Location"::geometry && ST_MakeEnvelope({box.MinLng}, {box.MinLat}, {box.MaxLng}, {box.MaxLat}, 4326)
             """);
         var reports = await WithHistory(inBox)
@@ -49,6 +50,14 @@ public sealed class ReportQueryService(AppDbContext db)
             .OrderByDescending(r => r.CreatedAt)
             .ToListAsync(ct);
         return await ToDtosAsync(reports, viewer, ct);
+    }
+
+    /// <summary>Toate rapoartele (inclusiv respinse), opțional doar cu un status: lista moderatorului.</summary>
+    public async Task<IReadOnlyList<ReportDto>> AllAsync(ReportStatus? status, Viewer viewer, CancellationToken ct)
+    {
+        var query = WithHistory();
+        if (status is { } only) query = query.Where(r => r.Status == only);
+        return await ToDtosAsync(await query.ToListAsync(ct), viewer, ct);
     }
 
     /// <summary>

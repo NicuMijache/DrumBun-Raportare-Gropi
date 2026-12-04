@@ -47,10 +47,8 @@ public static class IdentitySetup
             };
             // Singurele rute cu rol sunt cele de moderare, deci „acces interzis” = nu e moderator.
             options.Events.OnRedirectToAccessDenied = context =>
-                Results.ValidationProblem(
-                        new Dictionary<string, string[]> { ["NotModerator"] = ["Doar moderatorii au acces."] },
-                        statusCode: StatusCodes.Status403Forbidden)
-                    .ExecuteAsync(context.HttpContext);
+                ApiProblem.WriteAsync(context.HttpContext, StatusCodes.Status403Forbidden,
+                    "NotModerator", "Doar moderatorii au acces.");
         });
 
         return services;

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using DrumBun.Api.Background;
 using DrumBun.Api.Contracts;
 using DrumBun.Api.Data;
 using DrumBun.Api.Infrastructure;
@@ -38,6 +39,15 @@ builder.Services.AddLoginRateLimit(builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ReportQueryService>();
 builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<ConfirmationService>();
+builder.Services.AddScoped<ModerationService>();
+
+// Job-ul de fundal: rapoartele respinse se șterg la 24 h după respingere (cu poza).
+builder.Services.AddScoped<IRejectedReportsCleanup, RejectedReportsCleanup>();
+builder.Services.AddOptions<RejectedCleanupOptions>().Bind(builder.Configuration.GetSection(RejectedCleanupOptions.Section))
+    .Validate(o => o.IntervalMinutes > 0, "RejectedCleanup:IntervalMinutes trebuie să fie pozitiv.")
+    .ValidateOnStart();
+builder.Services.AddHostedService<RejectedReportsCleanupJob>();
 
 // Crearea raportului: pozele pe disc, detectorul (deocamdată cel fals) și adresa prin Nominatim, cu cache.
 builder.Services.AddReportInfrastructure(builder.Configuration);
