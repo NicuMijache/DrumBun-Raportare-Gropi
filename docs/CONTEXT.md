@@ -7,8 +7,9 @@
 > (crearea raportului: `POST /api/reports` cu poza, detectorul fals, pragurile în configurare, adresa prin
 > Nominatim cu cache; codurile `PhotoRequired`, `PhotoTooLarge`, `UnsupportedPhotoType`; confirmările, cu 404 pentru
 > respinsul altcuiva, aplicat și în mock; moderarea, cu codul `400 InvalidStatus` și 409 la doi moderatori simultan;
-> job-ul care șterge respinsele la 24 h, la fiecare 10 minute).
-> Planul pe pași: `docs/HANDOFF-backend.md`; structura backend-ului explicată: `backend/STRUCTURA.md`.
+> job-ul care șterge respinsele la 24 h, la fiecare 10 minute; frontend-ul legat de backend, cu
+> `GET /api/geocode/reverse` pentru numele străzii de sub pin).
+> Structura backend-ului explicată: `backend/STRUCTURA.md`.
 >
 > Sursa de adevăr pentru tipuri rămâne `frontend/src/api/types.ts`; mock-ul din
 > `frontend/src/api/mock/` arată exact comportamentul așteptat de la server.
@@ -30,7 +31,7 @@ Platforma e demonstrativă, neoficială (nu e o sesizare către primărie).
 | Folder | Tehnologie | Stare |
 |---|---|---|
 | `frontend/` | React 19 + TypeScript + Vite, Tailwind 4, Motion, MapLibre (react-map-gl), TanStack Query | **gata**, rulează pe mock |
-| `backend/` | ASP.NET Core Web API (.NET 10, Controllers), ASP.NET Core Identity, EF Core 10 + Npgsql + NetTopologySuite, PostgreSQL 18 + PostGIS 3.7 (local, fără Docker) | în lucru: conturi, rapoarte, confirmări, moderare și ștergerea respinselor gata; urmează legarea frontend-ului, Google (plan: `docs/HANDOFF-backend.md`, pornire: `backend/README.md`) |
+| `backend/` | ASP.NET Core Web API (.NET 10, Controllers), ASP.NET Core Identity, EF Core 10 + Npgsql + NetTopologySuite, PostgreSQL 18 + PostGIS 3.7 (local, fără Docker) | în lucru: conturi, rapoarte, confirmări, moderare și ștergerea respinselor gata; frontend-ul legat de backend; urmează login-ul cu Google (pornire: `backend/README.md`) |
 | `ml-service/` | Python + FastAPI + YOLO | de făcut (există `gropi_colab.ipynb`, set de test în `gropi_test/`) |
 
 Fluxul: browser → backend (cookie de sesiune) → PostgreSQL/PostGIS; backend → ml-service (poza) → scor.
@@ -259,6 +260,16 @@ Autorul unui raport (`AuthorId`) **nu** se trimite niciodată; frontend-ul prime
 | POST | `/api/auth/password` | `{ currentPassword, newPassword }` | 204; 400 `PasswordMismatch` (parola actuală greșită) + codurile de parolă |
 | GET | `/api/auth/google?returnUrl=...` | – | redirect la Google și înapoi la `returnUrl`, logat |
 
+### Geocodare (cere login)
+
+| Metodă | Ruta | Răspuns |
+|---|---|---|
+| GET | `/api/geocode/reverse?lat=&lon=` | `{ address: { road, suburb } }`, forma Nominatim citită de `geocode.ts`; `road` = strada cu număr, `suburb` = zona („Centru, Craiova”); adresă negăsită → `road`/`suburb` `null` (tot 200); 400 `InvalidCoordinates` |
+
+Parametrul e **`lon`**, ca la Nominatim (nu `lng`); ceilalți parametri trimiși de frontend (`format`, `zoom`,
+`addressdetails`, `accept-language`) se ignoră. Răspunsul vine din același cache ca adresa salvată la creare
+(`CachedGeocoder`), deci pinul și raportul arată aceeași adresă.
+
 ### Sănătate (fără login)
 
 | Metodă | Ruta | Răspuns |
@@ -303,11 +314,12 @@ Autorul unui raport (`AuthorId`) **nu** se trimite niciodată; frontend-ul prime
 - Răspunsul folosește aceleași câmpuri ca Nominatim, prelucrate: `street` = drum + număr, `area` = cartier, oraș.
 
 **Geocodare inversă (numele străzii)**
-- Acum frontend-ul cheamă direct **Nominatim** (OpenStreetMap), cu debounce 0,6 s și coordonate rotunjite la ~11 m.
-- La creare, backend-ul folosește deja Nominatim prin cache (2026-12-04). **De făcut (pasul 10):** un endpoint
-  proxy pentru pinul din frontend (ex. `GET /api/geocode/reverse?lat=&lon=`, același răspuns ca Nominatim),
-  ca să respectăm limita Nominatim (1 cerere/s) și să nu expunem coordonatele utilizatorilor
-  direct unui serviciu extern. Frontend-ul se mută pe el din `VITE_GEOCODER_URL`.
+- Frontend-ul cere numele străzii de sub pin cu debounce 0,6 s și coordonate rotunjite la ~11 m.
+- Cu backend-ul (2026-12-04, pasul 10): `VITE_GEOCODER_URL=/api/geocode` în `frontend/.env.local`, deci cererea
+  merge la `GET /api/geocode/reverse` (§5), nu direct la Nominatim. Toți utilizatorii împart același cache și
+  aceeași limită de 1 cerere/s, iar coordonatele lor nu ajung la un serviciu extern împreună cu IP-ul lor.
+  Endpoint-ul cere login, ca nimeni din afară să nu consume limita Nominatim.
+- Cu mock-ul (fără backend), `VITE_GEOCODER_URL` rămâne gol și frontend-ul cheamă direct Nominatim.
 
 ## 7. Modelul de date (PostgreSQL + PostGIS)
 
@@ -378,6 +390,7 @@ Interogări PostGIS utile:
 | 2026-12-02 | Conturi implementate (Identity + `/api/auth/*`, fără Google): cookie `DrumBun.Auth`, 5 logări/minut/IP, `DuplicateUserName` → `DuplicateEmail`, conturile demo din mock; FK-uri spre `AspNetUsers` (Restrict / SetNull / Cascade) |
 | 2026-12-02 | Citirea rapoartelor implementată (bbox / {id} / mine / nearby): cod nou `400 InvalidBBox`; bbox ca dreptunghi lng/lat pe `geometry` (migrația `AddMapIndex`), nearby pe `geography` (metri); orele cu 3 zecimale ca în JavaScript; cele 30 de gropi demo identice cu mock-ul |
 
+| 2026-12-04 | Frontend-ul legat de backend (`VITE_USE_MOCK=false`), parcurs complet în browser fără nepotriviri; `GET /api/geocode/reverse` (cere login, forma Nominatim, același cache ca la creare) pentru pinul din formular |
 | 2026-12-04 | Ștergerea respinselor implementată: `BackgroundService` la pornire + la fiecare 10 minute, 24 h de la ultima respingere, condiția verificată din nou în `DELETE`, cu poza |
 | 2026-12-04 | Moderarea implementată: cod nou `400 InvalidStatus`; doi moderatori simultan → 409 `InvalidTransition` (concurență optimistă cu `xmin`); corpul lui `403 NotModerator` reparat (`errors.NotModerator` lipsea) |
 | 2026-12-04 | Confirmările implementate (`ConfirmationService`): 404 și pentru respinsul altcuiva la `POST`/`DELETE .../confirm` (ca la `GET {id}`; aplicat și în mock), cererile simultane tratate prin cheia primară |
@@ -391,7 +404,9 @@ Interogări PostGIS utile:
 - [x] Upload poză (stocare locală, servită la `/api/photos/...`), validare tip (JPEG / PNG / WebP) și mărime (max. 5 MB).
 - [ ] Client HTTP către ml-service (`YoloDetector`); [x] praguri 0,75 / 0,40 din configurare.
 - [x] Tabelele de status și confirmări; `confirmedByMe` / `isMine` calculate per utilizator.
-- [x] Geocodare cu cache la `POST /api/reports` pentru `address`; [ ] endpoint-ul proxy pentru frontend (pasul 10).
+- [x] Geocodare cu cache la `POST /api/reports` pentru `address` și endpoint-ul proxy pentru pinul din frontend.
+- [x] Frontend-ul legat de backend și verificat în browser (logare, hartă, raportare, confirmare, „Rapoartele mele”,
+      Dashboard).
 - [x] Rol Moderator (seed: un cont de moderator) + `isModerator` în `User`.
 - [x] `GET /api/moderation/reports` (prioritatea calculată în C#) și `POST .../status` cu
       verificarea tranzițiilor și nota în `ReportStatusHistory`.

@@ -41,7 +41,7 @@ npm run dev                  # http://localhost:5173
 | `VITE_MOCK_SCORE`          | gol (aprobă orice)       | doar mock: scor fix al detectorului (`0.9` aprobat, `0.5` moderator, `0.1` respins)    |
 | `VITE_MAP_STYLE_URL`       | OpenFreeMap Positron     | stilul de bază al hărții în tema luminoasă (se recolorează; schema OpenMapTiles)        |
 | `VITE_MAP_STYLE_URL_DARK`  | OpenFreeMap Dark         | stilul hărții în tema întunecată                                                       |
-| `VITE_GEOCODER_URL`        | Nominatim (OSM)          | serviciul de geocodare inversă (numele străzii de sub pin)                             |
+| `VITE_GEOCODER_URL`        | Nominatim (OSM)          | geocodarea inversă (strada de sub pin); cu backend-ul: `/api/geocode` (cache comun)    |
 
 **Conturile demo din mock:** datele de logare sunt în `src/api/mock/auth.ts` (comentariul de sus):
 un cetățean și un moderator.
@@ -274,8 +274,8 @@ ce îl termini pe cel curent; pașii terminați rămân ca rezumat estompat, pe 
 **Numele străzii (geocodare inversă).** Coordonatele pinului sunt transformate în „Strada Olteț 7, Centru,
 Craiova” prin Nominatim, serviciul de căutare al OpenStreetMap (aceleași date ca harta). Ca să respectăm
 regulile lui de folosire (max. o cerere pe secundă), cerem doar după ce pinul stă pe loc 0,6 s, rotunjim
-coordonatele la ~11 m și păstrăm rezultatele în cache. În producție cererea ar trebui să treacă prin
-backend, cu cache comun.
+coordonatele la ~11 m și păstrăm rezultatele în cache. Cu backend-ul pornit, cererea trece prin el
+(`VITE_GEOCODER_URL=/api/geocode`), cu cache comun pentru toți utilizatorii; răspunsul are aceeași formă.
 
 **Markerele apar lin la zoom.** Clusterele se regrupează în timpul zoom-ului, de fiecare dată când se
 trece la alt nivel întreg (nu la fiecare cadru), iar markerele noi apar crescând de la 50% și devenind

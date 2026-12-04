@@ -1,7 +1,7 @@
 # Drum Bun: backend (ASP.NET Core, .NET 10)
 
 API-ul platformei: conturi, rapoarte, confirmări și moderare. Contractul complet (rute, tipuri, reguli)
-e în [`docs/CONTEXT.md`](../docs/CONTEXT.md); planul pe pași, în [`docs/HANDOFF-backend.md`](../docs/HANDOFF-backend.md).
+e în [`docs/CONTEXT.md`](../docs/CONTEXT.md).
 Cum e organizat codul și de ce (pentru prezentare): [`STRUCTURA.md`](STRUCTURA.md).
 
 | Parte | Tehnologie |
@@ -55,6 +55,23 @@ node DrumBun.Api.Tests/Data/dump-demo-reports.mjs ../frontend/src/api/mock/data.
 ```
 Frontend-ul (Vite, portul 5173) trimite cererile `/api` la acest port prin proxy.
 
+## Frontend-ul legat de backend
+
+1. Pornește API-ul (mai sus) și lasă-l deschis.
+2. În `frontend/.env.local` (ignorat de Git; modelul e `frontend/.env.example`):
+
+   ```
+   VITE_USE_MOCK=false
+   BACKEND_URL=http://localhost:5000
+   VITE_GEOCODER_URL=/api/geocode
+   ```
+
+3. Din `frontend`: `npm run dev` și deschide `http://localhost:5173`; logare cu conturile demo de mai sus.
+
+Pentru browser totul e pe același domeniu (proxy-ul Vite), deci cookie-ul de logare merge fără setări CORS.
+Numele străzii de sub pin vine de la `GET /api/geocode/reverse`, prin același cache ca adresa salvată la creare.
+Pentru a lucra iar doar cu datele false: `VITE_USE_MOCK=true` și `VITE_GEOCODER_URL` gol.
+
 ## Raportarea unei gropi (`POST /api/reports`)
 
 - **Pozele** se salvează în `DrumBun.Api/photos/` (ignorat de Git) și se servesc, doar cu login, la
@@ -76,7 +93,8 @@ backend/
 ├── database/                setup.sql (baza), set-connection-secrets.ps1 (user-secrets)
 ├── DrumBun.Api/
 │   ├── Program.cs           compunerea aplicației: servicii (DI) și rute
-│   ├── Controllers/         AuthController, ReportsController, PhotosController, ModerationController (/api/moderation/*)
+│   ├── Controllers/         AuthController, ReportsController, PhotosController, ModerationController (/api/moderation/*),
+│   │                        GeocodeController (/api/geocode/reverse, numele străzii de sub pin)
 │   ├── Contracts/           cererile și răspunsurile (= tipurile din frontend/src/api/types.ts), GeoJSON, formatul orelor
 │   ├── Domain/              AppUser, Report (regulile de status, vizibilitate, confirmare), GeoPoint, DomainException
 │   ├── Services/            ReportService, ReportQueryService, ConfirmationService, ModerationService, PhotoRules, ...

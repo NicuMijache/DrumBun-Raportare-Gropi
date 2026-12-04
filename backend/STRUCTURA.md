@@ -39,8 +39,8 @@ interfețe, domeniul nu știe de nimic (nici de HTTP, nici de bază).
 | Folder | Ce conține | Fișiere importante |
 |---|---|---|
 | `Program.cs` | Doar **compunerea** aplicației: ce servicii există (dependency injection) și ordinea pașilor unei cereri (middleware) | — |
-| `Controllers/` | Rutele HTTP, „subțiri”: citesc cererea, cheamă un serviciu, întorc răspunsul | `AuthController` (`/api/auth/*`), `ReportsController` (`/api/reports/*`), `PhotosController` (`/api/photos/*`), `ModerationController` (`/api/moderation/*`, doar rolul Moderator) |
-| `Contracts/` | Forma exactă a JSON-ului, **identică** cu `frontend/src/api/types.ts` | `ReportDto`, `ModerationReportDto` (+ prioritate), `UserDto`, GeoJSON (`FeatureCollectionDto`), `CreateReportForm`, formatul orelor |
+| `Controllers/` | Rutele HTTP, „subțiri”: citesc cererea, cheamă un serviciu, întorc răspunsul | `AuthController` (`/api/auth/*`), `ReportsController` (`/api/reports/*`), `PhotosController` (`/api/photos/*`), `ModerationController` (`/api/moderation/*`, doar rolul Moderator), `GeocodeController` (`/api/geocode/reverse`, strada de sub pin) |
+| `Contracts/` | Forma exactă a JSON-ului, **identică** cu `frontend/src/api/types.ts` | `ReportDto`, `ModerationReportDto` (+ prioritate), `UserDto`, GeoJSON (`FeatureCollectionDto`), `CreateReportForm`, `ReverseGeocodeDto` (forma Nominatim), formatul orelor |
 | `Domain/` | Entitățile și regulile de business | `Report`, `ReportStatus` (+ tranzițiile permise), `ReportStatusChange`, `ReportConfirmation`, `AppUser`, `GeoPoint`, `DomainException` |
 | `Services/` | Cazurile de utilizare | `ReportService` (crearea), `ReportQueryService` (citirea), `ConfirmationService` (confirmările), `ModerationService` (lista cu prioritate, statusul), `RejectedReportsCleanup` (ștergerea respinselor expirate), `PriorityCalculator`, `PhotoRules`, `ReportMapping`, `Viewer`, `BoundingBox` |
 | `Infrastructure/` | Tot ce iese din proces, ascuns în spatele unor interfețe | `Storage/` (`IPhotoStorage` → `LocalPhotoStorage`), `Detection/` (`IDetector` → `FakeDetector`), `Geocoding/` (`IGeocoder` → `CachedGeocoder` → `NominatimGeocoder`), `Security/` (Identity, limita de logare), `DomainExceptionHandler` + `ApiProblem` (toate erorile cu cod, într-un singur loc) |
@@ -66,6 +66,15 @@ interfețe, domeniul nu știe de nimic (nici de HTTP, nici de bază).
 
 O regulă încălcată (ex. poză prea mare) aruncă `DomainException("PhotoTooLarge", 413, ...)`; **un singur loc**,
 `DomainExceptionHandler`, o transformă în `{ "errors": { "PhotoTooLarge": ["..."] } }`. Controllerele nu au `try/catch`.
+
+### Numele străzii de sub pin (`GET /api/geocode/reverse?lat=&lon=`)
+
+```
+Frontend (geocode.ts, după ce pinul stă pe loc 0,6 s) → /api/geocode/reverse (VITE_GEOCODER_URL=/api/geocode)
+GeocodeController: [Authorize] → GeoPoint.From(lat, lon) → coordonate greșite? 400 InvalidCoordinates
+                   IGeocoder (același CachedGeocoder ca la creare: cache comun, max. 1 cerere/s la Nominatim)
+                   răspuns în forma Nominatim: { address: { road, suburb } }, ca frontend-ul să nu se schimbe
+```
 
 ### „Am văzut-o și eu” (`POST /api/reports/{id}/confirm`)
 
