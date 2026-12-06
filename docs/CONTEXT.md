@@ -4,7 +4,7 @@
 
 > **Document viu.** Se actualizează la fiecare schimbare care atinge backend-ul: contract API,
 > reguli de business, model de date, autentificare. Ultima actualizare: **2026-12-06**
-> (panoul de administrare: rolul `Admin`, `User.isAdmin`, `/api/admin/users` cu rolul Moderator și blocarea conturilor,
+> (sesiunea durează 4 ore fixe de la logare, fără prelungire; panoul de administrare: rolul `Admin`, `User.isAdmin`, `/api/admin/users` cu rolul Moderator și blocarea conturilor,
 > `403 AccountLocked` la logare, sesiunea verificată la fiecare cerere; anterior, 2026-12-04: crearea raportului: `POST /api/reports` cu poza, detectorul fals, pragurile în configurare, adresa prin
 > Nominatim cu cache; codurile `PhotoRequired`, `PhotoTooLarge`, `UnsupportedPhotoType`; confirmările, cu 404 pentru
 > respinsul altcuiva, aplicat și în mock; moderarea, cu codul `400 InvalidStatus` și 409 la doi moderatori simultan;
@@ -67,8 +67,11 @@ backend real cu `VITE_USE_MOCK=false`.
   imediat, fără relogare; un cont blocat sau șters primește 401 imediat. Cookie-ul **nu** se reemite la fiecare
   răspuns (`ShouldRenew = false`): un cookie nou face răspunsul `no-cache`, iar pozele n-ar mai rămâne în cache.
 - **Implementat (2026-12-02), `backend/DrumBun.Api/Controllers/AuthController.cs`:**
-  - cookie `DrumBun.Auth`: `HttpOnly`, `SameSite=Lax`, `Secure` în afara dezvoltării, valabil 14 zile (se prelungește
-    cât e folosit); fără redirecționări: nelogat → 401, fără rol → 403 `NotModerator` (sau `NotAdmin` pe `/api/admin`);
+  - cookie `DrumBun.Auth`: `HttpOnly`, `SameSite=Lax`, `Secure` în afara dezvoltării, valabil **4 ore fixe de la
+    logare** (din 2026-12-06; înainte 14 zile cu prelungire): `ExpireTimeSpan = 4 h`, `SlidingExpiration = false`
+    (`IdentitySetup.SessionLifetime`, `SESSION_LIFETIME_HOURS` în `types.ts`). Nici folosirea, nici schimbarea
+    parolei nu o prelungesc; după 4 ore orice cerere primește 401. Frontend-ul recitește `GET /api/auth/me` o dată pe
+    minut, deci revine singur la logare în cel mult un minut, fără click; fără redirecționări: nelogat → 401, fără rol → 403 `NotModerator` (sau `NotAdmin` pe `/api/admin`);
   - numele de utilizator e emailul; erorile `DuplicateUserName` / `InvalidUserName` se trimit ca `DuplicateEmail` /
     `InvalidEmail` (o singură eroare pentru același câmp, ca în mock);
   - schimbarea parolei raportează deodată `PasswordMismatch` și regulile încălcate de parola nouă (ca în mock);
@@ -423,7 +426,9 @@ Interogări PostGIS utile:
 | 2026-12-02 | Conturi implementate (Identity + `/api/auth/*`, fără Google): cookie `DrumBun.Auth`, 5 logări/minut/IP, `DuplicateUserName` → `DuplicateEmail`, conturile demo din mock; FK-uri spre `AspNetUsers` (Restrict / SetNull / Cascade) |
 | 2026-12-02 | Citirea rapoartelor implementată (bbox / {id} / mine / nearby): cod nou `400 InvalidBBox`; bbox ca dreptunghi lng/lat pe `geometry` (migrația `AddMapIndex`), nearby pe `geography` (metri); orele cu 3 zecimale ca în JavaScript; cele 30 de gropi demo identice cu mock-ul |
 | 2026-12-06 | Panoul de administrare (înaintea login-ului cu Google): rolul `Admin`, contul demo `admin@gropi.ro`, `User.isAdmin`, `/api/admin/users` (lista cu activitate, rolul Moderator, blocarea fără ștergere); coduri noi `403 NotAdmin`, `403 AccountLocked`, `409 ProtectedAccount`; pagina `/admin` în frontend (tabel, căutare, filtre, confirmare pe rând) |
+| 2026-12-06 | Sesiunea durează 4 ore fixe de la logare (cerut de autor; înainte: 14 zile, prelungite cât e folosită); frontend-ul verifică `/api/auth/me` o dată pe minut și revine singur la logare; mock-ul expiră la fel |
 | 2026-12-06 | Sesiunea verificată în bază la fiecare cerere (`ValidationInterval = 0`, fără reemiterea cookie-ului): rolurile și blocarea contează imediat; în frontend, orice 401 în timpul lucrului întoarce la logare, iar erorile 4xx nu se mai reîncearcă |
+| 2026-12-06 | Intro 3D doar în frontend (fără schimbări de API): Craiova cu clădiri ridicate se rotește în spatele logării, iar după logare camera aterizează în harta plată; doar MapLibre, fără biblioteci noi |
 | 2026-12-04 | Lustruire frontend ↔ backend: nota moderatorului afișată autorului în detaliul raportului (`ReportDetail.tsx`, ca în Dashboard); la deconectare se golește tot cache-ul frontend-ului (rapoartele au `isMine` / `confirmedByMe` / nota calculate pentru cel logat), iar harta nelogată nu mai arată gropile sesiunii anterioare |
 | 2026-12-04 | Frontend-ul legat de backend (`VITE_USE_MOCK=false`), parcurs complet în browser fără nepotriviri; `GET /api/geocode/reverse` (cere login, forma Nominatim, același cache ca la creare) pentru pinul din formular |
 | 2026-12-04 | Ștergerea respinselor implementată: `BackgroundService` la pornire + la fiecare 10 minute, 24 h de la ultima respingere, condiția verificată din nou în `DELETE`, cu poza |

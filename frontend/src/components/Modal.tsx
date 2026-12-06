@@ -55,7 +55,7 @@ export function Modal({ title, subtitle, eyebrow, hero = false, onClose, childre
       className="fixed inset-0 m-0 grid size-full max-h-none max-w-none place-items-center overflow-y-auto bg-transparent p-4 text-(--text) backdrop:bg-transparent"
     >
       {/* Fundal: blur fix + voal; click pe el închide fereastra */}
-      <Backdrop onClick={onClose} />
+      <Backdrop onClick={onClose} scene={hero} />
 
       <motion.div
         className={`glass relative w-full rounded-(--radius) ${hero ? 'max-w-[460px] p-8' : 'max-w-[420px] p-6'}`}

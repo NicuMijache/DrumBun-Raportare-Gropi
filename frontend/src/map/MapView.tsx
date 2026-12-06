@@ -8,6 +8,7 @@ import { CRAIOVA } from '@/lib/config'
 import type { LatLng } from '@/lib/geo'
 import type { Theme } from '@/hooks/useTheme'
 import { ClusterMarker, ReportMarker, ReportPin, UserLocationMarker } from './markers'
+import { useCityIntro } from './useCityIntro'
 import { isCluster, useClusters } from './useClusters'
 import { useMapStyle } from './useMapStyle'
 import type { Coords } from './useGeolocation'
@@ -55,6 +56,8 @@ interface Props {
   pinLocked?: boolean
   /** Arată și rapoartele respinse (doar în dashboard-ul moderatorului; cetățenii nu le văd pe hartă). */
   showRejected?: boolean
+  /** Scena 3D din spatele ferestrei de logare (vezi useCityIntro); când devine false, camera aterizează. */
+  intro?: boolean
   /** Comenzi pentru hartă din exterior (butoanele de zoom, „Locația mea”). */
   ref?: Ref<MapViewHandle>
 }
@@ -71,15 +74,21 @@ export function MapView({
   onPinChange,
   pinLocked = false,
   showRejected = false,
+  intro = false,
   onEmptyClick,
   ref,
 }: Props) {
   const mapRef = useRef<MapRef>(null)
   const [view, setView] = useState<{ bounds: BBox | null; zoom: number }>({ bounds: null, zoom: CRAIOVA.zoom })
+  /** Harta MapLibre, după ce s-a încărcat (animația de la logare are nevoie de ea). */
+  const [loadedMap, setLoadedMap] = useState<MapLibreMap | null>(null)
+  useCityIntro(loadedMap, intro)
 
   useImperativeHandle(ref, () => ({
     // flyTo respectă automat prefers-reduced-motion (MapLibre sare peste animație).
-    flyTo: (c, zoom = 16) => mapRef.current?.flyTo({ center: [c.longitude, c.latitude], zoom, duration: 2200 }),
+    // pitch / bearing 0: aterizează mereu în harta plată, chiar dacă pornește din scena 3D de la logare.
+    flyTo: (c, zoom = 16) =>
+      mapRef.current?.flyTo({ center: [c.longitude, c.latitude], zoom, pitch: 0, bearing: 0, duration: 2200 }),
     zoomIn: () => mapRef.current?.zoomIn(),
     zoomOut: () => mapRef.current?.zoomOut(),
     panTo: (p) => mapRef.current?.easeTo({ center: [p.lng, p.lat], duration: 900 }),
@@ -179,7 +188,10 @@ export function MapView({
       initialViewState={CRAIOVA}
       mapStyle={mapStyle}
       style={{ position: 'absolute', inset: 0 }}
-      onLoad={syncView}
+      onLoad={(e) => {
+        setLoadedMap(e.target)
+        syncView(e)
+      }}
       onMoveStart={onMoveStart}
       onMoveEnd={syncView}
       onZoom={onZoom}

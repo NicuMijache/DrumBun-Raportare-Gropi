@@ -9,6 +9,12 @@ public static class IdentitySetup
 {
     public const string CookieName = "DrumBun.Auth";
 
+    /// <summary>
+    /// Cât durează o sesiune: 4 ore fixe de la logare (decis 2026-12-06), fără prelungire cât e folosită.
+    /// După aceea serverul răspunde 401 și frontend-ul cere o logare nouă.
+    /// </summary>
+    public static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(4);
+
     public static IServiceCollection AddDrumBunIdentity(this IServiceCollection services, IHostEnvironment environment)
     {
         services.AddIdentity<AppUser, IdentityRole>(options =>
@@ -35,8 +41,10 @@ public static class IdentitySetup
             options.Cookie.SecurePolicy = environment.IsDevelopment()
                 ? CookieSecurePolicy.SameAsRequest // în dezvoltare rulăm pe http://localhost
                 : CookieSecurePolicy.Always;
-            options.ExpireTimeSpan = TimeSpan.FromDays(14);
-            options.SlidingExpiration = true;
+            // Sesiune cu durată fixă: expiră la 4 ore după logare, chiar dacă utilizatorul e activ
+            // (fără „sliding expiration”, care ar prelungi-o la fiecare folosire).
+            options.ExpireTimeSpan = SessionLifetime;
+            options.SlidingExpiration = false;
 
             // Identity e făcut pentru site-uri cu pagini: implicit redirecționează spre o pagină de logare.
             // Un API trebuie să răspundă cu statusul HTTP, altfel frontend-ul ar primi HTML în loc de 401.

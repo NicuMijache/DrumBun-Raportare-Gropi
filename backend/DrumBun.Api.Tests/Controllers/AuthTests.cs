@@ -2,10 +2,16 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using DrumBun.Api.Contracts;
+using DrumBun.Api.Infrastructure.Security;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace DrumBun.Api.Tests.Controllers;
 
@@ -266,6 +272,81 @@ public sealed class AuthTests(DrumBunFactory factory) : IAsyncLifetime
         var newLogin = await factory.CreateClient().PostAsJsonAsync("/api/auth/login", new { email, password = "ParolaNoua1!" });
         Assert.Equal(HttpStatusCode.Unauthorized, oldLogin.StatusCode);
         Assert.Equal(HttpStatusCode.OK, newLogin.StatusCode);
+    }
+
+    // ---- durata sesiunii (4 ore fixe de la logare) ----
+
+    /// <summary>
+    /// O instanță separată a API-ului, în care cookie-ul și verificarea sesiunii citesc ora de la un ceas fals,
+    /// deci putem „da ceasul înainte” cu 4 ore fără să așteptăm.
+    /// </summary>
+    private (WebApplicationFactory<Program> App, FakeTimeProvider Time) AppWithFakeClock()
+    {
+        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var app = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.PostConfigure<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme, o => o.TimeProvider = time);
+            services.PostConfigure<SecurityStampValidatorOptions>(o => o.TimeProvider = time);
+        }));
+        return (app, time);
+    }
+
+    private async Task<HttpClient> RegisteredClientAsync(WebApplicationFactory<Program> app, string email)
+    {
+        var client = app.CreateClient();
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/auth/register", RegisterBody(email))).StatusCode);
+        return client;
+    }
+
+    [Fact]
+    public async Task The_session_lasts_4_hours_from_login_even_if_used()
+    {
+        Assert.Equal(TimeSpan.FromHours(4), IdentitySetup.SessionLifetime);
+        var (app, time) = AppWithFakeClock();
+        using var _ = app;
+        var client = await RegisteredClientAsync(app, NewEmail());
+
+        // Folosită des, aproape 4 ore: rămâne valabilă, dar nu se prelungește.
+        for (var i = 0; i < 4; i++)
+        {
+            time.Advance(TimeSpan.FromMinutes(59));
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/auth/me")).StatusCode);
+        }
+
+        time.Advance(TimeSpan.FromMinutes(5)); // 4 h 1 min de la logare
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/reports/mine")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Changing_the_password_does_not_extend_the_session()
+    {
+        var (app, time) = AppWithFakeClock();
+        using var _ = app;
+        var client = await RegisteredClientAsync(app, NewEmail());
+
+        time.Advance(TimeSpan.FromHours(3));
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/api/auth/password",
+            new { currentPassword = TestAccounts.Password, newPassword = "ParolaNoua1!" })).StatusCode);
+
+        time.Advance(TimeSpan.FromHours(1) + TimeSpan.FromMinutes(1));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_session_cookie_expires_in_4_hours()
+    {
+        var client = factory.CreateClient();
+        var before = DateTimeOffset.UtcNow;
+
+        var response = await client.PostAsJsonAsync("/api/auth/login",
+            new { email = TestAccounts.Demo.Email, password = TestAccounts.Demo.Password });
+
+        // Și browserul șterge cookie-ul după 4 ore (atributul expires).
+        var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"), c => c.StartsWith(IdentitySetup.CookieName + "="));
+        var expires = DateTimeOffset.Parse(cookie.Split(';').Select(p => p.Trim())
+            .Single(p => p.StartsWith("expires=", StringComparison.OrdinalIgnoreCase))["expires=".Length..]);
+        Assert.InRange(expires - before, TimeSpan.FromHours(4) - TimeSpan.FromMinutes(1), TimeSpan.FromHours(4) + TimeSpan.FromMinutes(1));
     }
 
     // ---- limitarea încercărilor ----

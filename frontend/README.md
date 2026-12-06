@@ -95,6 +95,7 @@ src/
 │   ├── useGeolocation.ts cererea locației, cu fallback pe Craiova
 │   ├── mapStyle.ts       stilul propriu al hărții: paleta „Monocrom + portocaliu” aplicată pe stilul OpenFreeMap
 │   ├── useMapStyle.ts    descarcă stilul de bază o dată per temă și îl recolorează
+│   ├── useCityIntro.ts   intro-ul 3D: Craiova rotindu-se în spatele logării, apoi aterizarea în harta plată
 │   └── maplibreWorker.ts configurarea worker-ului MapLibre pentru Vite
 ├── components/
 │   ├── report/           panoul de raportare, alegerea pozei, „Se verifică…”, rezultate, detaliu, „Locație”
@@ -368,10 +369,23 @@ Acțiunile, „Fă-l moderator” / „Scoate moderatorul” și „Blochează�
 contului; răspunsul serverului (contul actualizat) înlocuiește rândul în listă, fără o cerere nouă. Un administrator
 nu poate fi blocat (butonul e dezactivat; serverul răspunde oricum 409 `ProtectedAccount`).
 
-**Sesiunea închisă de server.** Dacă serverul răspunde 401 în timpul lucrului (cont blocat de administrator, cont
-șters, sesiune expirată), `main.tsx` golește utilizatorul din cache și aplicația revine la fereastra de logare.
+**Sesiunea închisă de server.** O sesiune durează 4 ore fixe de la logare (`SESSION_LIFETIME_HOURS`). `useMe` recitește
+`/api/auth/me` o dată pe minut, deci după expirare aplicația revine singură la logare. Dacă serverul răspunde 401 în
+timpul lucrului (sesiune expirată, cont blocat de administrator, cont șters), `main.tsx` golește utilizatorul din
+cache și aplicația revine la fereastra de logare.
 Erorile 4xx nu se mai reîncearcă (TanStack Query reîncearcă implicit de 3 ori): un 401 / 403 / 404 dă același
 răspuns și a doua oară, deci îl arătăm imediat.
+
+**Intro-ul 3D (variantă aleasă: „două momente, un zbor”).** Cât timp fereastra de logare e deschisă, harta din spate
+arată Craiova înclinată (pitch 60°), cu clădirile ridicate, iar camera se rotește încet (3°/s) în jurul centrului.
+După logare, camera coboară lin (~2,4 s) și se îndreaptă: înclinare 0, nordul sus; apoi clădirile 3D se ascund.
+Totul e făcut doar cu MapLibre, fără biblioteci noi:
+- `mapStyle.ts` adaugă stratul `building-3d` (`fill-extrusion`, înălțimea din `render_height` al hărților
+  OpenMapTiles), ascuns implicit, imediat după stratul plat `building`;
+- `useCityIntro.ts` îl arată și pornește rotația cu `rotateTo` câte 90°, înlănțuit pe `moveend` (React nu se
+  re-randează la fiecare cadru); la ieșire face `flyTo` cu `pitch: 0, bearing: 0` și ascunde stratul când harta e plată;
+- cu „mișcare redusă” din sistem, scena 3D apare statică (`jumpTo`), fără rotație;
+- în spatele logării, fundalul ferestrei nu mai e estompat (`Backdrop scene`), ca să se vadă orașul.
 
 **Locația gropii.** În detaliu, secțiunea „Locație” arată strada, zona și coordonatele, cu „Pe hartă”
 (centrează harta pe groapă) și „Copiază” (adresa și coordonatele, de trimis mai departe). Adresa e salvată în

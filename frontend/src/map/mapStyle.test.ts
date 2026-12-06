@@ -1,6 +1,6 @@
 import type { StyleSpecification } from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
-import { applyPalette } from './mapStyle'
+import { applyPalette, BUILDINGS_3D_LAYER } from './mapStyle'
 
 // Un stil mic, cu aceleași nume de straturi ca stilurile OpenFreeMap (schema OpenMapTiles).
 const base = (): StyleSpecification => ({
@@ -8,6 +8,7 @@ const base = (): StyleSpecification => ({
   sources: {},
   layers: [
     { id: 'background', type: 'background', paint: { 'background-color': 'rgb(12,12,12)' } },
+    { id: 'building', type: 'fill', source: 'openmaptiles', 'source-layer': 'building', paint: { 'fill-color': 'gray' } },
     { id: 'water', type: 'fill', source: 'openmaptiles', 'source-layer': 'water', paint: { 'fill-color': 'blue' } },
     { id: 'highway_major_inner', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation', paint: { 'line-color': 'white', 'line-width': 3 } },
     { id: 'highway_minor', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation', paint: { 'line-color': 'gray' } },
@@ -50,5 +51,21 @@ describe('applyPalette (stilul „Monocrom + portocaliu”)', () => {
     const original = base()
     applyPalette(original, 'dark')
     expect(original).toEqual(base())
+  })
+
+  it('adaugă clădirile 3D imediat după cele plate, ascunse, cu culoarea temei', () => {
+    const style = applyPalette(base(), 'dark')
+    const ids = style.layers.map((l) => l.id)
+    expect(ids.indexOf(BUILDINGS_3D_LAYER)).toBe(ids.indexOf('building') + 1)
+    const layer = style.layers.find((l) => l.id === BUILDINGS_3D_LAYER) as { layout?: Record<string, unknown> }
+    expect(layer.layout?.visibility).toBe('none')
+    expect(paint(style, BUILDINGS_3D_LAYER)['fill-extrusion-color']).toBe('#44444d')
+    expect(paint(applyPalette(base(), 'light'), BUILDINGS_3D_LAYER)['fill-extrusion-color']).toBe('#fbfaf8')
+  })
+
+  it('fără stratul „building” (alt furnizor de hartă) nu adaugă clădiri 3D', () => {
+    const style = base()
+    style.layers = style.layers.filter((l) => l.id !== 'building')
+    expect(applyPalette(style, 'dark').layers.some((l) => l.id === BUILDINGS_3D_LAYER)).toBe(false)
   })
 })

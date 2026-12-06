@@ -150,6 +150,24 @@ Ce se întâmplă când apeși „Trimite raportul”:
 
 ---
 
+### Sesiunea de 4 ore (6 decembrie)
+- **Ce e:** brățara (cookie-ul) ține acum **4 ore fixe** de la logare. Înainte ținea 14 zile și se prelungea cât
+  foloseai aplicația. Acum nu se mai prelungește: chiar dacă lucrezi tot timpul, după 4 ore te loghezi din nou.
+- **Cum te deconectează singură:** aplicația întreabă serverul o dată pe minut „mai sunt logat?”
+  (`GET /api/auth/me`). După 4 ore serverul spune „nu” (401) și apare fereastra de logare, fără să apeși nimic.
+- **Cum știm că merge:** 3 teste noi în backend, cu un **ceas fals** pe care îl dăm înainte cu 4 ore fără să
+  așteptăm (inclusiv: folosită des tot expiră; schimbarea parolei nu o prelungește) și unul în mock.
+
+### Animația 3D de la deschidere (6 decembrie)
+- **Înainte de logare:** în spatele ferestrei de logare se vede Craiova „din dronă”: clădirile sunt ridicate în 3D,
+  iar camera se rotește încet în jurul orașului.
+- **După logare:** camera coboară lin și se îndreaptă în harta normală, plată, cu nordul sus; apar gropile.
+- **Cu ce:** doar cu biblioteca de hartă pe care o aveam deja (MapLibre). Înălțimea clădirilor vine din datele
+  hărții. Dacă în Windows e activă opțiunea „mișcare redusă”, orașul apare în 3D, dar nemișcat.
+- **Unde:** `frontend/src/map/useCityIntro.ts` (mișcarea camerei) și `mapStyle.ts` (stratul cu clădiri 3D).
+
+---
+
 ## 3. Cum știm că nu am stricat nimic: testele
 
 Un **test** e un mic robot care face un lucru în aplicație și verifică rezultatul. De exemplu: „încearcă să
@@ -157,8 +175,8 @@ confirmi propria groapă și verifică dacă primești 403”.
 
 | Unde | Câte teste | Comanda |
 |---|---|---|
-| Backend | **300** | din `backend`: `dotnet test` |
-| Frontend | **55** | din `frontend`: `npm test` |
+| Backend | **303** | din `backend`: `dotnet test` |
+| Frontend | **58** | din `frontend`: `npm test` |
 
 Toate trec. Dacă schimbi ceva și un test pică, știi imediat ce ai stricat.
 
@@ -196,7 +214,7 @@ Apoi deschide `http://localhost:5173` și intră cu `demo@gropi.ro` / `Demo1234!
 | **Endpoint / rută** | O singură comandă din meniu, de exemplu `GET /api/reports/mine` („dă-mi rapoartele mele”) |
 | **GET / POST / PUT / DELETE** | „Dă-mi” / „fă ceva nou” / „schimbă” / „șterge” |
 | **JSON** | Felul în care își scriu bilețele sala și bucătăria: `{ "status": "verificat" }` |
-| **Cookie** | Brățara de la intrare: dovada că ești logat |
+| **Cookie** | Brățara de la intrare: dovada că ești logat. Ține **4 ore** de la logare, apoi trebuie să intri din nou |
 | **200 / 201 / 204** | „Gata” / „Gata, am creat ceva nou” / „Gata, n-am nimic de spus” |
 | **400** | „Ai cerut ceva greșit” (de exemplu coordonate imposibile) |
 | **401** | „Nu știu cine ești”: nu ești logat |

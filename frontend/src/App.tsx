@@ -89,12 +89,13 @@ export default function App() {
   const reporting = report.pin !== null
   const panelOpen = reporting || selection.selected !== null || accountOpen
 
-  // Când primim locația (prima dată sau din butonul „Locația mea”), zburăm lin acolo.
+  // Când primim locația (prima dată sau din butonul „Locația mea”), zburăm lin acolo. Cât nimeni nu e
+  // logat, harta e scena 3D din spatele logării; zborul vine abia după logare (aterizarea, la tine).
   const userCoords = geo.status === 'ok' ? geo.coords : null
   const userPoint = userCoords && { lat: userCoords.latitude, lng: userCoords.longitude }
   useEffect(() => {
-    if (userCoords) mapRef.current?.flyTo(userCoords)
-  }, [userCoords])
+    if (userCoords && !locked) mapRef.current?.flyTo(userCoords)
+  }, [userCoords, locked])
 
   function goToMyLocation() {
     if (userCoords) {
@@ -173,6 +174,8 @@ export default function App() {
             onEmptyClick={selection.selected ? selection.close : undefined}
             selectedId={selection.selected?.id ?? null}
             onSelectReport={(r) => openDetail(r)}
+            // Înainte de logare: orașul în 3D, rotindu-se încet; la logare, camera aterizează.
+            intro={session === 'locked'}
           />
         </Suspense>
       </div>
