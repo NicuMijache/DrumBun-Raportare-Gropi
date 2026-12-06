@@ -13,7 +13,7 @@ import { ApiError, toFeatureCollection, type Api } from '../shared'
 import { distanceMeters } from '@/lib/geo'
 import { priorityOf } from '@/lib/priority'
 import { deletionTime } from '@/lib/status'
-import { currentUserId, isModerator, mockAuth, requireModeratorId, requireUserId } from './auth'
+import { currentUserId, isModerator, mockAuth, requireModeratorId, requireUserId, type ActivityOf } from './auth'
 import { createMockReports, type StoredReport } from './data'
 import { reverseGeocode } from '../geocode'
 
@@ -39,6 +39,12 @@ const confirmedBy = new Map<string, Set<string>>()
 reports.forEach((r, i) => {
   const n = CONFIRMABLE.includes(r.status) ? (i * 7) % 23 : (i * 3) % 6
   confirmedBy.set(r.id, new Set(Array.from({ length: n }, (_, k) => `cetatean-${k}`)))
+})
+
+/** Pentru panoul de administrare: câte rapoarte a creat contul și câte gropi ale altora a confirmat. */
+const activityOf: ActivityOf = (userId) => ({
+  reports: reports.filter((r) => authorOf.get(r.id) === userId).length,
+  confirmations: reports.filter((r) => confirmedBy.get(r.id)?.has(userId)).length,
 })
 
 /** Raportul așa cum îl vede utilizatorul care face cererea (confirmat de mine? e al meu?). */
@@ -248,5 +254,19 @@ export const mockApi: Api = {
   async loginWithGoogle() {
     await delay(600, 900)
     mockAuth.loginWithGoogle()
+  },
+
+  async getAdminUsers() {
+    await delay(300, 600)
+    purgeExpiredRejected()
+    return mockAuth.adminUsers(activityOf)
+  },
+  async setModerator(id, on) {
+    await delay(300, 600)
+    return mockAuth.setModerator(id, on, activityOf)
+  },
+  async setLocked(id, on) {
+    await delay(300, 600)
+    return mockAuth.setLocked(id, on, activityOf)
   },
 }

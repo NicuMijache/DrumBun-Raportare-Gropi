@@ -1,4 +1,5 @@
 import type {
+  AdminUser,
   BBox,
   ConfirmationState,
   ChangePasswordInput,
@@ -40,6 +41,13 @@ export interface Api {
   changePassword(input: ChangePasswordInput): Promise<void>
   /** Pornește logarea cu Google (în aplicația reală: redirect către backend → Google). */
   loginWithGoogle(): Promise<void>
+  // administrare (doar administratori)
+  /** Toate conturile, cu roluri, stare și activitate. */
+  getAdminUsers(): Promise<AdminUser[]>
+  /** Dă (true) sau ia (false) rolul Moderator. */
+  setModerator(id: string, isModerator: boolean): Promise<AdminUser>
+  /** Blochează (true) sau deblochează (false) contul. */
+  setLocked(id: string, locked: boolean): Promise<AdminUser>
 }
 
 /**

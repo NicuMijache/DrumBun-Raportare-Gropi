@@ -48,7 +48,7 @@ public sealed class AuthController(UserManager<AppUser> users, SignInManager<App
         return await ToDtoAsync(user);
     }
 
-    /// <summary>Logare cu email și parolă; 401 la date greșite, 429 la prea multe încercări.</summary>
+    /// <summary>Logare cu email și parolă; 401 la date greșite, 403 AccountLocked la cont blocat, 429 la prea multe încercări.</summary>
     [HttpPost("login")]
     [AllowAnonymous]
     [EnableRateLimiting(LoginRateLimitOptions.Policy)]
@@ -57,6 +57,14 @@ public sealed class AuthController(UserManager<AppUser> users, SignInManager<App
         // Un cont doar prin Google nu are parolă, deci CheckPasswordAsync dă false și pentru el.
         var user = await users.FindByEmailAsync(request.Email.Trim());
         if (user is null || !await users.CheckPasswordAsync(user, request.Password)) return Unauthorized();
+
+        // Contul blocat de un administrator. Verificăm abia după parolă, ca blocarea să nu-i fie
+        // dezvăluită cuiva care nu cunoaște parola.
+        if (await users.IsLockedOutAsync(user))
+        {
+            ModelState.AddModelError("AccountLocked", "Contul a fost blocat de un administrator.");
+            return ValidationProblem(statusCode: StatusCodes.Status403Forbidden, modelStateDictionary: ModelState);
+        }
 
         await signIn.SignInAsync(user, isPersistent: true);
         return await ToDtoAsync(user);
@@ -117,7 +125,8 @@ public sealed class AuthController(UserManager<AppUser> users, SignInManager<App
         user.LastName,
         user.City,
         HasPassword: user.PasswordHash is not null,
-        IsModerator: await users.IsInRoleAsync(user, AppUser.ModeratorRole));
+        IsModerator: await users.IsInRoleAsync(user, AppUser.ModeratorRole),
+        IsAdmin: await users.IsInRoleAsync(user, AppUser.AdminRole));
 
     /// <summary>Erorile Identity ca ValidationProblem: { "errors": { "DuplicateEmail": [...] } }.</summary>
     private ActionResult IdentityProblem(IEnumerable<IdentityError> errors)

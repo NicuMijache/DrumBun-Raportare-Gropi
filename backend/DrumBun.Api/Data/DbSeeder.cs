@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace DrumBun.Api.Data;
 
 /// <summary>
-/// Datele de pornire, doar în Development: rolul Moderator, conturile demo și cele 30 de gropi demo,
+/// Datele de pornire, doar în Development: rolurile (Moderator, Admin), conturile demo și cele 30 de gropi demo,
 /// aceleași ca în mock-ul din frontend (src/api/mock/auth.ts și data.ts). Se poate rula de oricâte ori:
 /// ce există deja nu se schimbă.
 /// </summary>
@@ -13,6 +13,7 @@ public static class DbSeeder
 {
     public const string DemoEmail = "demo@gropi.ro";
     public const string ModeratorEmail = "moderator@gropi.ro";
+    public const string AdminEmail = "admin@gropi.ro";
 
     /// <summary>Autorul gropilor demo care nu sunt ale contului demo (cont fără parolă: nu se poate loga).</summary>
     public const string DemoAuthorEmail = "cetatean@gropi.ro";
@@ -23,12 +24,13 @@ public static class DbSeeder
     public static async Task SeedAsync(IServiceProvider services)
     {
         var roles = services.GetRequiredService<RoleManager<IdentityRole>>();
-        if (!await roles.RoleExistsAsync(AppUser.ModeratorRole))
-            EnsureSucceeded(await roles.CreateAsync(new IdentityRole(AppUser.ModeratorRole)));
+        foreach (var role in new[] { AppUser.ModeratorRole, AppUser.AdminRole })
+            if (!await roles.RoleExistsAsync(role)) EnsureSucceeded(await roles.CreateAsync(new IdentityRole(role)));
 
         var users = services.GetRequiredService<UserManager<AppUser>>();
-        await EnsureUserAsync(users, DemoEmail, "Demo1234!", "Ana", "Ionescu", isModerator: false);
-        await EnsureUserAsync(users, ModeratorEmail, "Moderator1!", "Elena", "Dumitrescu", isModerator: true);
+        await EnsureUserAsync(users, DemoEmail, "Demo1234!", "Ana", "Ionescu");
+        await EnsureUserAsync(users, ModeratorEmail, "Moderator1!", "Elena", "Dumitrescu", AppUser.ModeratorRole);
+        await EnsureUserAsync(users, AdminEmail, "Admin1234!", "Andrei", "Marin", AppUser.AdminRole);
 
         // Gropile demo se adaugă doar într-o bază fără niciun raport (prima pornire).
         var db = services.GetRequiredService<AppDbContext>();
@@ -51,10 +53,10 @@ public static class DbSeeder
 
         var demo = await users.FindByEmailAsync(DemoEmail)
             ?? throw new InvalidOperationException("Contul demo lipsește.");
-        var author = await EnsureUserAsync(users, DemoAuthorEmail, password: null, "Cetățean", "Demo", isModerator: false);
+        var author = await EnsureUserAsync(users, DemoAuthorEmail, password: null, "Cetățean", "Demo");
         var confirmers = new List<AppUser>();
         for (var k = 1; k <= DemoConfirmers; k++)
-            confirmers.Add(await EnsureUserAsync(users, $"cetatean{k:00}@gropi.ro", password: null, "Cetățean", $"{k:00}", isModerator: false));
+            confirmers.Add(await EnsureUserAsync(users, $"cetatean{k:00}@gropi.ro", password: null, "Cetățean", $"{k:00}"));
 
         var specs = DemoReports.Generate(now);
         // Ca în mock: contul demo „deține” primele 4 gropi și prima respinsă, ca „Rapoartele mele” să nu fie goală.
@@ -78,14 +80,15 @@ public static class DbSeeder
         await db.SaveChangesAsync();
     }
 
+    /// <summary>Creează contul (cu rolurile date) dacă nu există; unul existent rămâne cum e.</summary>
     private static async Task<AppUser> EnsureUserAsync(UserManager<AppUser> users, string email, string? password,
-        string firstName, string lastName, bool isModerator)
+        string firstName, string lastName, params string[] roles)
     {
         if (await users.FindByEmailAsync(email) is { } existing) return existing;
 
         var user = new AppUser { UserName = email, Email = email, FirstName = firstName, LastName = lastName, City = "Craiova" };
         EnsureSucceeded(password is null ? await users.CreateAsync(user) : await users.CreateAsync(user, password));
-        if (isModerator) EnsureSucceeded(await users.AddToRoleAsync(user, AppUser.ModeratorRole));
+        if (roles.Length > 0) EnsureSucceeded(await users.AddToRolesAsync(user, roles));
         return user;
     }
 

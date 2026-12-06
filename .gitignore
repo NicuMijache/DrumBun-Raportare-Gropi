@@ -30,8 +30,15 @@ runs/
 # --- Set de date: poze de test (mari, și drepturile asupra lor trebuie verificate) ---
 gropi_test/
 
-# --- Setări locale ale editorului / Claude Code ---
-.claude/settings.local.json
+# --- Fișierele de lucru ale asistentului (Claude Code) și notele de predare: rămân doar local ---
+CLAUDE.md
+.claude/
+docs/HANDOFF-*.md
+
+# --- Documente pentru facultate (se predau separat, nu fac parte din cod) ---
+*.pdf
+
+# --- Setări locale ale editorului ---
 .vscode/*
 !.vscode/extensions.json
 .idea/

@@ -71,6 +71,12 @@ export const httpApi: Api = {
   updateProfile: (input) => request('/api/auth/me', json('PUT', input)),
   changePassword: (input) => request('/api/auth/password', json('POST', input)),
 
+  getAdminUsers: () => request('/api/admin/users'),
+  // Același URL: POST pune rolul / blocarea, DELETE le scoate.
+  setModerator: (id, on) =>
+    request(`/api/admin/users/${encodeURIComponent(id)}/moderator`, { method: on ? 'POST' : 'DELETE' }),
+  setLocked: (id, on) => request(`/api/admin/users/${encodeURIComponent(id)}/lock`, { method: on ? 'POST' : 'DELETE' }),
+
   async loginWithGoogle() {
     // Backend-ul face tot fluxul OAuth și ne trimite înapoi pe aceeași pagină, logați.
     const returnUrl = encodeURIComponent(window.location.href)

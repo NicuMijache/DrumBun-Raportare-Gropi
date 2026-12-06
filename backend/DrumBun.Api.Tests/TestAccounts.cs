@@ -11,6 +11,7 @@ public static class TestAccounts
     // Aceleași ca în frontend/src/api/mock/auth.ts și în mock.test.ts.
     public static readonly (string Email, string Password) Demo = ("demo@gropi.ro", "Demo1234!");
     public static readonly (string Email, string Password) Moderator = ("moderator@gropi.ro", "Moderator1!");
+    public static readonly (string Email, string Password) Admin = ("admin@gropi.ro", "Admin1234!");
 
     public const string Password = "Parola123!";
 

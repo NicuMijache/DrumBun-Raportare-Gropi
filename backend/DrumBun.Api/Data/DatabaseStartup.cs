@@ -7,7 +7,7 @@ public static class DatabaseStartup
 {
     /// <summary>
     /// În dezvoltare (și în teste), aplică automat migrațiile care lipsesc, ca baza să aibă mereu
-    /// structura din cod, apoi adaugă datele de pornire (rolul Moderator, conturile demo).
+    /// structura din cod, apoi adaugă datele de pornire (rolurile Moderator și Admin, conturile demo).
     /// În producție migrațiile se aplică explicit, nu la fiecare pornire, și nu există conturi demo.
     /// </summary>
     public static async Task PrepareDatabaseAsync(this WebApplication app)

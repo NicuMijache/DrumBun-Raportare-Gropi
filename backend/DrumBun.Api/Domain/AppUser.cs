@@ -14,6 +14,9 @@ public class AppUser : IdentityUser
     /// <summary>Rolul care are acces la moderare.</summary>
     public const string ModeratorRole = "Moderator";
 
+    /// <summary>Rolul care are acces la panoul de administrare (conturi și roluri).</summary>
+    public const string AdminRole = "Admin";
+
     // null cât timp profilul nu e completat (ex. după primul login cu Google)
     public string? FirstName { get; set; }
     public string? LastName { get; set; }

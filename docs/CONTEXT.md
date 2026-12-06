@@ -3,12 +3,14 @@
 > Numele aplicației: **Drum Bun** (repository `drum-bun`). Prima versiune rulează pentru Craiova.
 
 > **Document viu.** Se actualizează la fiecare schimbare care atinge backend-ul: contract API,
-> reguli de business, model de date, autentificare. Ultima actualizare: **2026-12-04**
-> (crearea raportului: `POST /api/reports` cu poza, detectorul fals, pragurile în configurare, adresa prin
+> reguli de business, model de date, autentificare. Ultima actualizare: **2026-12-06**
+> (panoul de administrare: rolul `Admin`, `User.isAdmin`, `/api/admin/users` cu rolul Moderator și blocarea conturilor,
+> `403 AccountLocked` la logare, sesiunea verificată la fiecare cerere; anterior, 2026-12-04: crearea raportului: `POST /api/reports` cu poza, detectorul fals, pragurile în configurare, adresa prin
 > Nominatim cu cache; codurile `PhotoRequired`, `PhotoTooLarge`, `UnsupportedPhotoType`; confirmările, cu 404 pentru
 > respinsul altcuiva, aplicat și în mock; moderarea, cu codul `400 InvalidStatus` și 409 la doi moderatori simultan;
-> job-ul care șterge respinsele la 24 h, la fiecare 10 minute).
-> Planul pe pași: `docs/HANDOFF-backend.md`; structura backend-ului explicată: `backend/STRUCTURA.md`.
+> job-ul care șterge respinsele la 24 h, la fiecare 10 minute; frontend-ul legat de backend, cu
+> `GET /api/geocode/reverse` pentru numele străzii de sub pin).
+> Structura backend-ului explicată: `backend/STRUCTURA.md`.
 >
 > Sursa de adevăr pentru tipuri rămâne `frontend/src/api/types.ts`; mock-ul din
 > `frontend/src/api/mock/` arată exact comportamentul așteptat de la server.
@@ -30,7 +32,7 @@ Platforma e demonstrativă, neoficială (nu e o sesizare către primărie).
 | Folder | Tehnologie | Stare |
 |---|---|---|
 | `frontend/` | React 19 + TypeScript + Vite, Tailwind 4, Motion, MapLibre (react-map-gl), TanStack Query | **gata**, rulează pe mock |
-| `backend/` | ASP.NET Core Web API (.NET 10, Controllers), ASP.NET Core Identity, EF Core 10 + Npgsql + NetTopologySuite, PostgreSQL 18 + PostGIS 3.7 (local, fără Docker) | în lucru: conturi, rapoarte, confirmări, moderare și ștergerea respinselor gata; urmează legarea frontend-ului, Google (plan: `docs/HANDOFF-backend.md`, pornire: `backend/README.md`) |
+| `backend/` | ASP.NET Core Web API (.NET 10, Controllers), ASP.NET Core Identity, EF Core 10 + Npgsql + NetTopologySuite, PostgreSQL 18 + PostGIS 3.7 (local, fără Docker) | în lucru: conturi, rapoarte, confirmări, moderare, administrare și ștergerea respinselor gata; frontend-ul legat de backend; urmează login-ul cu Google (pornire: `backend/README.md`) |
 | `ml-service/` | Python + FastAPI + YOLO | de făcut (există `gropi_colab.ipynb`, set de test în `gropi_test/`) |
 
 Fluxul: browser → backend (cookie de sesiune) → PostgreSQL/PostGIS; backend → ml-service (poza) → scor.
@@ -53,16 +55,28 @@ backend real cu `VITE_USE_MOCK=false`.
   (`hasPassword = false`).
 - **Roluri:** `Moderator` (rol Identity). `User.isModerator = true` pentru moderatori; rutele
   `/api/moderation/*` au `[Authorize(Roles = "Moderator")]` → 403 `NotModerator` pentru ceilalți.
+- **Rolul `Admin`** (adăugat 2026-12-06): `User.isAdmin = true`; rutele `/api/admin/*` au
+  `[Authorize(Roles = "Admin")]` → 403 `NotAdmin` pentru ceilalți (inclusiv moderatori). Administratorul dă / ia rolul
+  Moderator și blochează / deblochează conturi (fără ștergere). Rolul Admin nu se dă din API (doar din seed / bază).
+- **Contul blocat** (2026-12-06): Identity `LockoutEnd` = „pentru totdeauna”, până la deblocare. Logarea cu parola
+  corectă → **403 `AccountLocked`**; cu parola greșită tot 401 (blocarea nu se dezvăluie cui nu știe parola).
+  Blocarea schimbă ștampila de securitate, deci sesiunile deschise ale contului primesc 401 la următoarea cerere.
+  Un administrator nu poate fi blocat (409 `ProtectedAccount`), deci nici cel care face cererea.
+- **Sesiunea e verificată la fiecare cerere** (2026-12-06, `IdentitySetup`): `SecurityStampValidator` cu
+  `ValidationInterval = 0` (implicit 30 de minute) recitește contul și rolurile din bază. Un rol dat / luat contează
+  imediat, fără relogare; un cont blocat sau șters primește 401 imediat. Cookie-ul **nu** se reemite la fiecare
+  răspuns (`ShouldRenew = false`): un cookie nou face răspunsul `no-cache`, iar pozele n-ar mai rămâne în cache.
 - **Implementat (2026-12-02), `backend/DrumBun.Api/Controllers/AuthController.cs`:**
   - cookie `DrumBun.Auth`: `HttpOnly`, `SameSite=Lax`, `Secure` în afara dezvoltării, valabil 14 zile (se prelungește
-    cât e folosit); fără redirecționări: nelogat → 401, fără rol → 403 `NotModerator`;
+    cât e folosit); fără redirecționări: nelogat → 401, fără rol → 403 `NotModerator` (sau `NotAdmin` pe `/api/admin`);
   - numele de utilizator e emailul; erorile `DuplicateUserName` / `InvalidUserName` se trimit ca `DuplicateEmail` /
     `InvalidEmail` (o singură eroare pentru același câmp, ca în mock);
   - schimbarea parolei raportează deodată `PasswordMismatch` și regulile încălcate de parola nouă (ca în mock);
     sesiunea curentă rămâne validă după schimbare;
   - limita de logare: **5 încercări pe minut de pe aceeași adresă IP** (`LoginRateLimit` în configurare), apoi 429.
     În dezvoltare toate cererile vin prin proxy-ul Vite de pe 127.0.0.1, deci limita e comună;
-  - conturile demo (doar în Development): `demo@gropi.ro` și `moderator@gropi.ro`, aceleași ca în mock.
+  - conturile demo (doar în Development): `demo@gropi.ro`, `moderator@gropi.ro` și `admin@gropi.ro` (rolul Admin,
+    adăugat 2026-12-06), aceleași ca în mock.
 - **Gropile demo** (doar în Development, la prima pornire, într-o bază fără rapoarte): cele 30 din
   `frontend/src/api/mock/data.ts`, identice (același generator pseudo-aleator, portat în `Data/DemoReports.cs` și
   verificat câmp cu câmp față de un instantaneu generat din `data.ts`). Ca în mock, contul demo deține primele 4 și
@@ -156,6 +170,13 @@ interface User {
   city: string | null;
   hasPassword: boolean;         // false = cont doar prin Google
   isModerator: boolean;         // are rolul Moderator
+  isAdmin: boolean;             // are rolul Admin (panoul de administrare)
+}
+
+interface AdminUser extends User {  // un cont, așa cum îl vede administratorul
+  isLocked: boolean;            // blocat de un administrator
+  reports: number;              // câte rapoarte a creat
+  confirmations: number;        // câte gropi ale altora a confirmat
 }
 
 interface ModerationReport extends Report {
@@ -253,11 +274,34 @@ Autorul unui raport (`AuthorId`) **nu** se trimite niciodată; frontend-ul prime
 |---|---|---|---|
 | GET | `/api/auth/me` | – | `User`, sau **401** dacă nu e logat (frontend-ul tratează 401 ca „nelogat”) |
 | POST | `/api/auth/register` | `{ email, password, firstName, lastName, city }` | `User` + cookie; 400 cu `DuplicateEmail`, `PasswordTooShort`, `PasswordRequiresUpper`, `PasswordRequiresLower`, `PasswordRequiresDigit`, `PasswordRequiresNonAlphanumeric`, `InvalidEmail` |
-| POST | `/api/auth/login` | `{ email, password }` | `User` + cookie; **401** la date greșite; 429 la prea multe încercări |
+| POST | `/api/auth/login` | `{ email, password }` | `User` + cookie; **401** la date greșite; **403 `AccountLocked`** la cont blocat (doar cu parola corectă); 429 la prea multe încercări |
 | POST | `/api/auth/logout` | – | 204 |
 | PUT | `/api/auth/me` | `{ firstName, lastName, city }` | `User` |
 | POST | `/api/auth/password` | `{ currentPassword, newPassword }` | 204; 400 `PasswordMismatch` (parola actuală greșită) + codurile de parolă |
 | GET | `/api/auth/google?returnUrl=...` | – | redirect la Google și înapoi la `returnUrl`, logat |
+
+### Administrare (doar rolul `Admin`; altfel 403 `NotAdmin`)
+
+| Metodă | Ruta | Răspuns / note |
+|---|---|---|
+| GET | `/api/admin/users` | `AdminUser[]`: toate conturile; întâi administratorii, apoi moderatorii, apoi restul, fiecare grupă după email. Căutarea și filtrele se fac în frontend (conturile sunt puține) |
+| POST | `/api/admin/users/{id}/moderator` | `AdminUser`: îi dă rolul Moderator (idempotent); 404 dacă nu există |
+| DELETE | `/api/admin/users/{id}/moderator` | `AdminUser`: îi ia rolul Moderator (idempotent); 404 |
+| POST | `/api/admin/users/{id}/lock` | `AdminUser`: blochează contul; **409 `ProtectedAccount`** pentru un administrator; 404 |
+| DELETE | `/api/admin/users/{id}/lock` | `AdminUser`: deblochează contul; 404 |
+
+`reports` și `confirmations` se numără în aceeași interogare (subinterogări SQL). Contul blocat își păstrează
+rapoartele și confirmările.
+
+### Geocodare (cere login)
+
+| Metodă | Ruta | Răspuns |
+|---|---|---|
+| GET | `/api/geocode/reverse?lat=&lon=` | `{ address: { road, suburb } }`, forma Nominatim citită de `geocode.ts`; `road` = strada cu număr, `suburb` = zona („Centru, Craiova”); adresă negăsită → `road`/`suburb` `null` (tot 200); 400 `InvalidCoordinates` |
+
+Parametrul e **`lon`**, ca la Nominatim (nu `lng`); ceilalți parametri trimiși de frontend (`format`, `zoom`,
+`addressdetails`, `accept-language`) se ignoră. Răspunsul vine din același cache ca adresa salvată la creare
+(`CachedGeocoder`), deci pinul și raportul arată aceeași adresă.
 
 ### Sănătate (fără login)
 
@@ -303,11 +347,12 @@ Autorul unui raport (`AuthorId`) **nu** se trimite niciodată; frontend-ul prime
 - Răspunsul folosește aceleași câmpuri ca Nominatim, prelucrate: `street` = drum + număr, `area` = cartier, oraș.
 
 **Geocodare inversă (numele străzii)**
-- Acum frontend-ul cheamă direct **Nominatim** (OpenStreetMap), cu debounce 0,6 s și coordonate rotunjite la ~11 m.
-- La creare, backend-ul folosește deja Nominatim prin cache (2026-12-04). **De făcut (pasul 10):** un endpoint
-  proxy pentru pinul din frontend (ex. `GET /api/geocode/reverse?lat=&lon=`, același răspuns ca Nominatim),
-  ca să respectăm limita Nominatim (1 cerere/s) și să nu expunem coordonatele utilizatorilor
-  direct unui serviciu extern. Frontend-ul se mută pe el din `VITE_GEOCODER_URL`.
+- Frontend-ul cere numele străzii de sub pin cu debounce 0,6 s și coordonate rotunjite la ~11 m.
+- Cu backend-ul (2026-12-04, pasul 10): `VITE_GEOCODER_URL=/api/geocode` în `frontend/.env.local`, deci cererea
+  merge la `GET /api/geocode/reverse` (§5), nu direct la Nominatim. Toți utilizatorii împart același cache și
+  aceeași limită de 1 cerere/s, iar coordonatele lor nu ajung la un serviciu extern împreună cu IP-ul lor.
+  Endpoint-ul cere login, ca nimeni din afară să nu consume limita Nominatim.
+- Cu mock-ul (fără backend), `VITE_GEOCODER_URL` rămâne gol și frontend-ul cheamă direct Nominatim.
 
 ## 7. Modelul de date (PostgreSQL + PostGIS)
 
@@ -377,7 +422,10 @@ Interogări PostGIS utile:
 | 2026-12-02 | Modelul de date implementat (migrația `InitialReports`): `Confidence` ca `double precision` (nu `real`), statusul salvat ca textul din contract, `PhotoUrl` în loc de `PhotoPath`; codurile `DescriptionTooLong`, `InvalidCoordinates`, `NoteTooLong`; în Development migrațiile se aplică automat la pornire |
 | 2026-12-02 | Conturi implementate (Identity + `/api/auth/*`, fără Google): cookie `DrumBun.Auth`, 5 logări/minut/IP, `DuplicateUserName` → `DuplicateEmail`, conturile demo din mock; FK-uri spre `AspNetUsers` (Restrict / SetNull / Cascade) |
 | 2026-12-02 | Citirea rapoartelor implementată (bbox / {id} / mine / nearby): cod nou `400 InvalidBBox`; bbox ca dreptunghi lng/lat pe `geometry` (migrația `AddMapIndex`), nearby pe `geography` (metri); orele cu 3 zecimale ca în JavaScript; cele 30 de gropi demo identice cu mock-ul |
-
+| 2026-12-06 | Panoul de administrare (înaintea login-ului cu Google): rolul `Admin`, contul demo `admin@gropi.ro`, `User.isAdmin`, `/api/admin/users` (lista cu activitate, rolul Moderator, blocarea fără ștergere); coduri noi `403 NotAdmin`, `403 AccountLocked`, `409 ProtectedAccount`; pagina `/admin` în frontend (tabel, căutare, filtre, confirmare pe rând) |
+| 2026-12-06 | Sesiunea verificată în bază la fiecare cerere (`ValidationInterval = 0`, fără reemiterea cookie-ului): rolurile și blocarea contează imediat; în frontend, orice 401 în timpul lucrului întoarce la logare, iar erorile 4xx nu se mai reîncearcă |
+| 2026-12-04 | Lustruire frontend ↔ backend: nota moderatorului afișată autorului în detaliul raportului (`ReportDetail.tsx`, ca în Dashboard); la deconectare se golește tot cache-ul frontend-ului (rapoartele au `isMine` / `confirmedByMe` / nota calculate pentru cel logat), iar harta nelogată nu mai arată gropile sesiunii anterioare |
+| 2026-12-04 | Frontend-ul legat de backend (`VITE_USE_MOCK=false`), parcurs complet în browser fără nepotriviri; `GET /api/geocode/reverse` (cere login, forma Nominatim, același cache ca la creare) pentru pinul din formular |
 | 2026-12-04 | Ștergerea respinselor implementată: `BackgroundService` la pornire + la fiecare 10 minute, 24 h de la ultima respingere, condiția verificată din nou în `DELETE`, cu poza |
 | 2026-12-04 | Moderarea implementată: cod nou `400 InvalidStatus`; doi moderatori simultan → 409 `InvalidTransition` (concurență optimistă cu `xmin`); corpul lui `403 NotModerator` reparat (`errors.NotModerator` lipsea) |
 | 2026-12-04 | Confirmările implementate (`ConfirmationService`): 404 și pentru respinsul altcuiva la `POST`/`DELETE .../confirm` (ca la `GET {id}`; aplicat și în mock), cererile simultane tratate prin cheia primară |
@@ -391,9 +439,12 @@ Interogări PostGIS utile:
 - [x] Upload poză (stocare locală, servită la `/api/photos/...`), validare tip (JPEG / PNG / WebP) și mărime (max. 5 MB).
 - [ ] Client HTTP către ml-service (`YoloDetector`); [x] praguri 0,75 / 0,40 din configurare.
 - [x] Tabelele de status și confirmări; `confirmedByMe` / `isMine` calculate per utilizator.
-- [x] Geocodare cu cache la `POST /api/reports` pentru `address`; [ ] endpoint-ul proxy pentru frontend (pasul 10).
+- [x] Geocodare cu cache la `POST /api/reports` pentru `address` și endpoint-ul proxy pentru pinul din frontend.
+- [x] Frontend-ul legat de backend și verificat în browser (logare, hartă, raportare, confirmare, „Rapoartele mele”,
+      Dashboard).
 - [x] Rol Moderator (seed: un cont de moderator) + `isModerator` în `User`.
 - [x] `GET /api/moderation/reports` (prioritatea calculată în C#) și `POST .../status` cu
       verificarea tranzițiilor și nota în `ReportStatusHistory`.
 - [x] Job periodic: ștergerea rapoartelor respinse de peste 24 h (cu poza și confirmările).
+- [x] Panoul de administrare: rolul Admin (seed: `admin@gropi.ro`), lista conturilor, rolul Moderator, blocarea.
 - [ ] Ideile amânate pentru backend: [`docs/IDEI-BACKEND.md`](IDEI-BACKEND.md).

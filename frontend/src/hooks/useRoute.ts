@@ -1,13 +1,14 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
 /*
-  Navigarea minimă a aplicației: avem doar două ecrane (harta „/” și dashboard-ul moderatorului „/dashboard”),
+  Navigarea minimă a aplicației: avem doar trei ecrane (harta „/”, dashboard-ul moderatorului „/dashboard”
+  și panoul administratorului „/admin”),
   deci nu adăugăm o bibliotecă de router. Folosim direct History API din browser: adresa se
   schimbă cu pushState, iar butoanele Înapoi / Înainte trimit evenimentul popstate.
-  (Serverul de producție trebuie să trimită index.html și pentru /dashboard.)
+  (Serverul de producție trebuie să trimită index.html și pentru /dashboard și /admin.)
 */
 
-export const ROUTES = { map: '/', dashboard: '/dashboard' } as const
+export const ROUTES = { map: '/', dashboard: '/dashboard', admin: '/admin' } as const
 
 const subscribe = (onChange: () => void) => {
   window.addEventListener('popstate', onChange)

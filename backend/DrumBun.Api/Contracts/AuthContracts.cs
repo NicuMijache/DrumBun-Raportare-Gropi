@@ -14,7 +14,8 @@ public sealed record UserDto(
     string? LastName,
     string? City,
     bool HasPassword,
-    bool IsModerator);
+    bool IsModerator,
+    bool IsAdmin);
 
 public sealed record LoginRequest(
     [Required, MaxLength(256)] string Email,

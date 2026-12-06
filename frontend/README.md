@@ -41,7 +41,7 @@ npm run dev                  # http://localhost:5173
 | `VITE_MOCK_SCORE`          | gol (aprobă orice)       | doar mock: scor fix al detectorului (`0.9` aprobat, `0.5` moderator, `0.1` respins)    |
 | `VITE_MAP_STYLE_URL`       | OpenFreeMap Positron     | stilul de bază al hărții în tema luminoasă (se recolorează; schema OpenMapTiles)        |
 | `VITE_MAP_STYLE_URL_DARK`  | OpenFreeMap Dark         | stilul hărții în tema întunecată                                                       |
-| `VITE_GEOCODER_URL`        | Nominatim (OSM)          | serviciul de geocodare inversă (numele străzii de sub pin)                             |
+| `VITE_GEOCODER_URL`        | Nominatim (OSM)          | geocodarea inversă (strada de sub pin); cu backend-ul: `/api/geocode` (cache comun)    |
 
 **Conturile demo din mock:** datele de logare sunt în `src/api/mock/auth.ts` (comentariul de sus):
 un cetățean și un moderator.
@@ -164,6 +164,7 @@ interface User {
   city: string | null;         // doar localitatea de reședință
   hasPassword: boolean;        // false = cont doar prin Google (nu are parolă de schimbat)
   isModerator: boolean;        // are rolul Moderator
+  isAdmin: boolean;            // are rolul Admin (panoul de administrare)
 }
 ```
 
@@ -274,8 +275,8 @@ ce îl termini pe cel curent; pașii terminați rămân ca rezumat estompat, pe 
 **Numele străzii (geocodare inversă).** Coordonatele pinului sunt transformate în „Strada Olteț 7, Centru,
 Craiova” prin Nominatim, serviciul de căutare al OpenStreetMap (aceleași date ca harta). Ca să respectăm
 regulile lui de folosire (max. o cerere pe secundă), cerem doar după ce pinul stă pe loc 0,6 s, rotunjim
-coordonatele la ~11 m și păstrăm rezultatele în cache. În producție cererea ar trebui să treacă prin
-backend, cu cache comun.
+coordonatele la ~11 m și păstrăm rezultatele în cache. Cu backend-ul pornit, cererea trece prin el
+(`VITE_GEOCODER_URL=/api/geocode`), cu cache comun pentru toți utilizatorii; răspunsul are aceeași formă.
 
 **Markerele apar lin la zoom.** Clusterele se regrupează în timpul zoom-ului, de fiecare dată când se
 trece la alt nivel întreg (nu la fiecare cadru), iar markerele noi apar crescând de la 50% și devenind
@@ -355,8 +356,22 @@ filtrul. **Schimbarea statusului:** în detaliu apar doar trecerile permise din 
 `STATUS_TRANSITIONS`, ca pe server): „Aprobă” / „Respinge” pentru o groapă în verificare, „Trimite la reparat”,
 „Marchează reparată”. Fiecare cere o confirmare, cu o notă opțională care rămâne în istoric. Butonul așteaptă
 lista nouă de la server, apoi statusul nou apare peste tot (listă, cifre, hartă, istoric); dacă altcineva a
-schimbat statusul între timp (409 `InvalidTransition`), lista se reîncarcă. Nu am adăugat o bibliotecă de router pentru două ecrane: `useRoute` folosește direct History API
+schimbat statusul între timp (409 `InvalidTransition`), lista se reîncarcă. Nu am adăugat o bibliotecă de router pentru trei ecrane: `useRoute` folosește direct History API
 (`pushState` + evenimentul `popstate`), deci merg și butoanele Înapoi / Înainte ale browserului.
+
+**Panoul de administrare (`/admin`, doar administratori).** Se deschide din butonul „Admin” din dreapta sus (contul
+demo `admin@gropi.ro` / `Admin1234!`). Același antet ca Dashboard-ul (titlu, cifre, temă, „Înapoi la hartă”), apoi un
+tabel cu toate conturile: numele și emailul, localitatea, rolurile și starea (insigne), câte rapoarte și câte
+confirmări are fiecare. Filtre (Toți, Administratori, Moderatori, Cetățeni, Blocați) și căutare după nume, email sau
+localitate, fără diacritice, ca în Dashboard: lista vine într-o singură cerere, filtrarea se face în browser.
+Acțiunile, „Fă-l moderator” / „Scoate moderatorul” și „Blochează” / „Deblochează”, cer o confirmare chiar pe rândul
+contului; răspunsul serverului (contul actualizat) înlocuiește rândul în listă, fără o cerere nouă. Un administrator
+nu poate fi blocat (butonul e dezactivat; serverul răspunde oricum 409 `ProtectedAccount`).
+
+**Sesiunea închisă de server.** Dacă serverul răspunde 401 în timpul lucrului (cont blocat de administrator, cont
+șters, sesiune expirată), `main.tsx` golește utilizatorul din cache și aplicația revine la fereastra de logare.
+Erorile 4xx nu se mai reîncearcă (TanStack Query reîncearcă implicit de 3 ori): un 401 / 403 / 404 dă același
+răspuns și a doua oară, deci îl arătăm imediat.
 
 **Locația gropii.** În detaliu, secțiunea „Locație” arată strada, zona și coordonatele, cu „Pe hartă”
 (centrează harta pe groapă) și „Copiază” (adresa și coordonatele, de trimis mai departe). Adresa e salvată în

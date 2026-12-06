@@ -1,4 +1,4 @@
-import type { ChangePasswordInput, LoginInput, ProfileInput, RegisterInput, User } from '../types'
+import type { AdminUser, ChangePasswordInput, LoginInput, ProfileInput, RegisterInput, User } from '../types'
 import { ApiError } from '../shared'
 
 /*
@@ -8,12 +8,17 @@ import { ApiError } from '../shared'
 
   Cont demo (doar pentru mock): demo@gropi.ro / Demo1234!
   Cont demo de moderator:      moderator@gropi.ro / Moderator1!
+  Cont demo de administrator:  admin@gropi.ro / Admin1234!
 */
 
-interface StoredUser extends Omit<User, 'hasPassword' | 'isModerator'> {
+interface StoredUser extends Omit<User, 'hasPassword' | 'isModerator' | 'isAdmin'> {
   password: string | null // null = cont creat doar prin Google
   /** Rolul Moderator (pe server: tabelul AspNetUserRoles). Lipsă = cetățean obișnuit. */
   isModerator?: boolean
+  /** Rolul Admin. */
+  isAdmin?: boolean
+  /** Blocat de un administrator (pe server: LockoutEnd în viitor). */
+  locked?: boolean
 }
 
 const DEMO_USER: StoredUser = {
@@ -35,6 +40,16 @@ const MODERATOR_USER: StoredUser = {
   isModerator: true,
 }
 
+const ADMIN_USER: StoredUser = {
+  id: 'user-admin',
+  email: 'admin@gropi.ro',
+  password: 'Admin1234!',
+  firstName: 'Andrei',
+  lastName: 'Marin',
+  city: 'Craiova',
+  isAdmin: true,
+}
+
 const GOOGLE_USER: StoredUser = {
   id: 'user-google',
   email: 'cont.google@example.com',
@@ -52,7 +67,7 @@ interface Store {
 }
 
 /** Conturile care există mereu în mock (și în datele salvate înainte să fie adăugate). */
-const SEED_USERS = [DEMO_USER, MODERATOR_USER]
+const SEED_USERS = [DEMO_USER, MODERATOR_USER, ADMIN_USER]
 
 function load(): Store {
   let stored: Store = { users: [], sessionUserId: null }
@@ -78,19 +93,23 @@ function save() {
   }
 }
 
-const publicUser = ({ password, isModerator, ...u }: StoredUser): User => ({
+const publicUser = ({ password, isModerator, isAdmin, locked: _locked, ...u }: StoredUser): User => ({
   ...u,
   hasPassword: password !== null,
   isModerator: isModerator ?? false,
+  isAdmin: isAdmin ?? false,
 })
 
+/** Cel logat; un cont blocat între timp nu mai are sesiune (ca pe server, unde primește 401). */
 export function currentUserId(): string | null {
-  return store.sessionUserId
+  const u = store.users.find((x) => x.id === store.sessionUserId)
+  return u && !u.locked ? u.id : null
 }
 
 export function requireUserId(): string {
-  if (!store.sessionUserId) throw new ApiError(401, 'Trebuie să fii logat.')
-  return store.sessionUserId
+  const id = currentUserId()
+  if (!id) throw new ApiError(401, 'Trebuie să fii logat.')
+  return id
 }
 
 /** Are utilizatorul rolul Moderator? (fără excepții; pentru reguli de vizibilitate) */
@@ -102,6 +121,29 @@ export function requireModeratorId(): string {
   if (!store.users.find((u) => u.id === id)?.isModerator)
     throw new ApiError(403, 'Doar moderatorii au acces.', { NotModerator: [''] })
   return id
+}
+
+/** Ca [Authorize(Roles = "Admin")] pe server: 401 dacă nu e logat, 403 NotAdmin dacă nu e administrator. */
+function requireAdminId(): string {
+  const id = requireUserId()
+  if (!store.users.find((u) => u.id === id)?.isAdmin)
+    throw new ApiError(403, 'Doar administratorii au acces.', { NotAdmin: [''] })
+  return id
+}
+
+/** Câte rapoarte și confirmări are un cont (le știe index.ts, unde stau rapoartele). */
+export type ActivityOf = (userId: string) => { reports: number; confirmations: number }
+
+const adminView = (u: StoredUser, activityOf: ActivityOf): AdminUser => ({
+  ...publicUser(u),
+  isLocked: u.locked ?? false,
+  ...activityOf(u.id),
+})
+
+function findOr404(id: string): StoredUser {
+  const u = store.users.find((x) => x.id === id)
+  if (!u) throw new ApiError(404, 'Contul nu există.')
+  return u
 }
 
 // Aceleași reguli ca opțiunile de parolă configurate în Identity pe backend.
@@ -119,13 +161,15 @@ const findByEmail = (email: string) => store.users.find((u) => u.email.toLowerCa
 
 export const mockAuth = {
   me(): User | null {
-    const u = store.users.find((x) => x.id === store.sessionUserId)
+    const u = store.users.find((x) => x.id === currentUserId())
     return u ? publicUser(u) : null
   },
 
   login({ email, password }: LoginInput): User {
     const u = findByEmail(email)
     if (!u || u.password === null || u.password !== password) throw new ApiError(401, 'Date de autentificare greșite.')
+    // Ca pe server: blocarea se spune doar cui știe parola.
+    if (u.locked) throw new ApiError(403, 'Contul a fost blocat.', { AccountLocked: [''] })
     store.sessionUserId = u.id
     save()
     return publicUser(u)
@@ -162,6 +206,35 @@ export const mockAuth = {
     Object.assign(u, input)
     save()
     return publicUser(u)
+  },
+
+  // ---- administrare ----
+
+  /** Ca pe server: administratorii, apoi moderatorii, apoi restul, fiecare grupă după email. */
+  adminUsers(activityOf: ActivityOf): AdminUser[] {
+    requireAdminId()
+    const rank = (u: StoredUser) => (u.isAdmin ? 0 : u.isModerator ? 1 : 2)
+    return [...store.users]
+      .sort((a, b) => rank(a) - rank(b) || a.email.toLowerCase().localeCompare(b.email.toLowerCase()))
+      .map((u) => adminView(u, activityOf))
+  },
+
+  setModerator(id: string, isModerator: boolean, activityOf: ActivityOf): AdminUser {
+    requireAdminId()
+    const u = findOr404(id)
+    u.isModerator = isModerator
+    save()
+    return adminView(u, activityOf)
+  },
+
+  setLocked(id: string, locked: boolean, activityOf: ActivityOf): AdminUser {
+    requireAdminId()
+    const u = findOr404(id)
+    if (locked && u.isAdmin)
+      throw new ApiError(409, 'Contul unui administrator nu poate fi blocat.', { ProtectedAccount: [''] })
+    u.locked = locked
+    save()
+    return adminView(u, activityOf)
   },
 
   /** În mock, „Google” loghează direct un cont fără localitate, ca să testăm completarea profilului. */

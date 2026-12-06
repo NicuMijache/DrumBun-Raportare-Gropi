@@ -41,6 +41,7 @@ builder.Services.AddScoped<ReportQueryService>();
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<ConfirmationService>();
 builder.Services.AddScoped<ModerationService>();
+builder.Services.AddScoped<AdminService>();
 
 // Job-ul de fundal: rapoartele respinse se șterg la 24 h după respingere (cu poza).
 builder.Services.AddScoped<IRejectedReportsCleanup, RejectedReportsCleanup>();

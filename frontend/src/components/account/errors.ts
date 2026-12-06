@@ -6,6 +6,10 @@ const IDENTITY_MESSAGES: Record<string, string> = {
   DuplicateUserName: 'Există deja un cont cu acest email.',
   InvalidEmail: 'Adresa de email nu e validă.',
   PasswordMismatch: 'Parola actuală nu e corectă.',
+  AccountLocked: 'Contul tău a fost blocat de un administrator.',
+  // administrare
+  ProtectedAccount: 'Contul unui administrator nu poate fi blocat.',
+  NotAdmin: 'Doar administratorii au acces.',
   // confirmări
   OwnReport: 'Nu îți poți confirma propria groapă: ești deja autorul ei.',
   StatusNotConfirmable: 'Groapa nu mai poate fi confirmată (e reparată sau respinsă).',

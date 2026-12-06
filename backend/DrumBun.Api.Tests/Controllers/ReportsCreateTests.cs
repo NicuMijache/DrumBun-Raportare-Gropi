@@ -293,14 +293,22 @@ public sealed class ReportsCreateTests(DrumBunFactory factory) : IAsyncLifetime
     [Fact]
     public async Task If_saving_fails_the_photo_is_deleted_from_disk()
     {
-        // Contul e șters după logare: cookie-ul rămâne valid, dar raportul nu se mai poate salva (cheia străină
-        // spre AspNetUsers). Poza deja scrisă pe disc trebuie ștearsă, ca să nu rămână fișiere orfane.
+        // Contul e șters în timpul cererii (după verificarea sesiunii, înainte de salvare): raportul nu se mai poate
+        // salva (cheia străină spre AspNetUsers). Poza deja scrisă pe disc trebuie ștearsă, ca să nu rămână orfană.
         var user = await TestAccounts.CreateAsync(factory);
         var client = await TestAccounts.LoggedInClientAsync(factory, user.Email!, TestAccounts.Password);
-        await TestAccounts.DeleteAsync(factory, user.Email!);
         var photos = PhotoCount();
 
-        var response = await client.PostAsync("/api/reports", Form(PhotoRulesTests.Jpeg));
+        factory.Geocoder.During = () => TestAccounts.DeleteAsync(factory, user.Email!);
+        HttpResponseMessage response;
+        try
+        {
+            response = await client.PostAsync("/api/reports", Form(PhotoRulesTests.Jpeg));
+        }
+        finally
+        {
+            factory.Geocoder.During = null;
+        }
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Equal(photos, PhotoCount());
