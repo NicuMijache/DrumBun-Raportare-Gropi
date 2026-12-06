@@ -164,6 +164,7 @@ interface User {
   city: string | null;         // doar localitatea de reședință
   hasPassword: boolean;        // false = cont doar prin Google (nu are parolă de schimbat)
   isModerator: boolean;        // are rolul Moderator
+  isAdmin: boolean;            // are rolul Admin (panoul de administrare)
 }
 ```
 
@@ -355,8 +356,22 @@ filtrul. **Schimbarea statusului:** în detaliu apar doar trecerile permise din 
 `STATUS_TRANSITIONS`, ca pe server): „Aprobă” / „Respinge” pentru o groapă în verificare, „Trimite la reparat”,
 „Marchează reparată”. Fiecare cere o confirmare, cu o notă opțională care rămâne în istoric. Butonul așteaptă
 lista nouă de la server, apoi statusul nou apare peste tot (listă, cifre, hartă, istoric); dacă altcineva a
-schimbat statusul între timp (409 `InvalidTransition`), lista se reîncarcă. Nu am adăugat o bibliotecă de router pentru două ecrane: `useRoute` folosește direct History API
+schimbat statusul între timp (409 `InvalidTransition`), lista se reîncarcă. Nu am adăugat o bibliotecă de router pentru trei ecrane: `useRoute` folosește direct History API
 (`pushState` + evenimentul `popstate`), deci merg și butoanele Înapoi / Înainte ale browserului.
+
+**Panoul de administrare (`/admin`, doar administratori).** Se deschide din butonul „Admin” din dreapta sus (contul
+demo `admin@gropi.ro` / `Admin1234!`). Același antet ca Dashboard-ul (titlu, cifre, temă, „Înapoi la hartă”), apoi un
+tabel cu toate conturile: numele și emailul, localitatea, rolurile și starea (insigne), câte rapoarte și câte
+confirmări are fiecare. Filtre (Toți, Administratori, Moderatori, Cetățeni, Blocați) și căutare după nume, email sau
+localitate, fără diacritice, ca în Dashboard: lista vine într-o singură cerere, filtrarea se face în browser.
+Acțiunile, „Fă-l moderator” / „Scoate moderatorul” și „Blochează” / „Deblochează”, cer o confirmare chiar pe rândul
+contului; răspunsul serverului (contul actualizat) înlocuiește rândul în listă, fără o cerere nouă. Un administrator
+nu poate fi blocat (butonul e dezactivat; serverul răspunde oricum 409 `ProtectedAccount`).
+
+**Sesiunea închisă de server.** Dacă serverul răspunde 401 în timpul lucrului (cont blocat de administrator, cont
+șters, sesiune expirată), `main.tsx` golește utilizatorul din cache și aplicația revine la fereastra de logare.
+Erorile 4xx nu se mai reîncearcă (TanStack Query reîncearcă implicit de 3 ori): un 401 / 403 / 404 dă același
+răspuns și a doua oară, deci îl arătăm imediat.
 
 **Locația gropii.** În detaliu, secțiunea „Locație” arată strada, zona și coordonatele, cu „Pe hartă”
 (centrează harta pe groapă) și „Copiază” (adresa și coordonatele, de trimis mai departe). Adresa e salvată în

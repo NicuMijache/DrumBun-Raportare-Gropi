@@ -29,10 +29,14 @@ public sealed class StubGeocoder : IGeocoder
     public int Calls { get; private set; }
     public (double Lat, double Lng)? LastPoint { get; private set; }
 
-    public Task<Address?> ReverseAsync(double lat, double lng, CancellationToken ct)
+    /// <summary>Opțional: ceva ce se întâmplă „în timpul” cererii care geocodează (ex. contul e șters între timp).</summary>
+    public Func<Task>? During { get; set; }
+
+    public async Task<Address?> ReverseAsync(double lat, double lng, CancellationToken ct)
     {
         Calls++;
         LastPoint = (lat, lng);
-        return Task.FromResult(Result);
+        if (During is { } during) await during();
+        return Result;
     }
 }

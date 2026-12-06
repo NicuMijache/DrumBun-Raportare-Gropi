@@ -3,6 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { toFeatureCollection } from '@/api/shared'
 import type { Report } from '@/api/types'
 import { AccountPanel } from '@/components/account/AccountPanel'
+import { AdminScreen } from '@/components/admin/AdminScreen'
 import { AuthDialog } from '@/components/account/AuthDialog'
 import { ProfileDialog } from '@/components/account/ProfileDialog'
 import { FlyingMarker } from '@/components/FlyingMarker'
@@ -34,7 +35,8 @@ import { useGeolocation } from '@/map/useGeolocation'
 const MapView = lazy(() => import('@/map/MapView').then((m) => ({ default: m.MapView })))
 
 /*
-  Ecranul principal (harta) și, pentru moderatori, dashboard-ul de moderare („/dashboard”).
+  Ecranul principal (harta) și, pentru moderatori, dashboard-ul de moderare („/dashboard”);
+  pentru administratori, panoul de administrare („/admin”).
   App doar leagă între ele bucățile de stare (fiecare într-un hook din `hooks/`) și așază
   componentele pe hartă. Regula pe care o impune aici: un singur panou lateral deschis odată
   (raportare, detaliu sau „Contul meu”).
@@ -65,11 +67,15 @@ export default function App() {
   const locked = session !== 'open'
   const map = useMapReports(!locked)
 
-  // Dashboard-ul e doar pentru moderatori; oricine altcineva ajunge pe /dashboard e trimis la hartă.
+  // Dashboard-ul e doar pentru moderatori, panoul de administrare doar pentru administratori;
+  // oricine altcineva ajunge pe aceste adrese e trimis la hartă.
   const { path, navigate } = useRoute()
   const moderating = !locked && path === ROUTES.dashboard && user?.isModerator === true
+  const administering = !locked && path === ROUTES.admin && user?.isAdmin === true
   useEffect(() => {
-    if (session === 'open' && path === ROUTES.dashboard && !user?.isModerator) navigate(ROUTES.map, { replace: true })
+    if (session !== 'open') return
+    if ((path === ROUTES.dashboard && !user?.isModerator) || (path === ROUTES.admin && !user?.isAdmin))
+      navigate(ROUTES.map, { replace: true })
   }, [session, path, user, navigate])
 
   // Raportul deschis apare mereu pe hartă, chiar dacă nu e printre cele primite pentru zona vizibilă
@@ -129,12 +135,12 @@ export default function App() {
     toast.show('Mulțumim! Ai confirmat groapa existentă, fără să mai fie nevoie de un raport nou.')
   }
 
-  // „Dashboard”: închidem panourile hărții și trecem pe celălalt ecran.
-  function openDashboard() {
+  // „Dashboard” / „Admin”: închidem panourile hărții și trecem pe celălalt ecran.
+  function openScreen(to: string) {
     report.dismiss()
     selection.clear()
     setAccountOpen(false)
-    navigate(ROUTES.dashboard)
+    navigate(to)
   }
 
   const closeAccount = useCallback(() => setAccountOpen(false), [])
@@ -142,6 +148,9 @@ export default function App() {
 
   if (moderating) {
     return <ModerationScreen theme={theme} onToggleTheme={toggle} onBack={() => navigate(ROUTES.map)} />
+  }
+  if (administering) {
+    return <AdminScreen theme={theme} onToggleTheme={toggle} onBack={() => navigate(ROUTES.map)} meId={user.id} />
   }
 
   return (
@@ -279,7 +288,8 @@ export default function App() {
             onToggleTheme={toggle}
             user={user}
             onOpenAccount={openAccount}
-            onOpenDashboard={user?.isModerator ? openDashboard : undefined}
+            onOpenDashboard={user?.isModerator ? () => openScreen(ROUTES.dashboard) : undefined}
+            onOpenAdmin={user?.isAdmin ? () => openScreen(ROUTES.admin) : undefined}
           />
 
           <MapControls

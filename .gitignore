@@ -35,6 +35,9 @@ CLAUDE.md
 .claude/
 docs/HANDOFF-*.md
 
+# --- Documente pentru facultate (se predau separat, nu fac parte din cod) ---
+*.pdf
+
 # --- Setări locale ale editorului ---
 .vscode/*
 !.vscode/extensions.json

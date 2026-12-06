@@ -110,7 +110,7 @@ export interface CreateReportInput {
 //
 // GET  /api/auth/me                     -> User  (401 dacă nu e nimeni logat)
 // POST /api/auth/register  RegisterInput -> User  (+ setează cookie-ul de sesiune)
-// POST /api/auth/login     LoginInput    -> User  (+ cookie; 401 la date greșite)
+// POST /api/auth/login     LoginInput    -> User  (+ cookie; 401 la date greșite, 403 AccountLocked la cont blocat)
 // POST /api/auth/logout                  -> 204   (șterge cookie-ul)
 // PUT  /api/auth/me        ProfileInput  -> User  (completarea / editarea profilului)
 // POST /api/auth/password  ChangePasswordInput -> 204 (400 PasswordMismatch dacă parola actuală e greșită)
@@ -132,6 +132,8 @@ export interface User {
   hasPassword: boolean
   /** Are rolul Moderator (Identity): vede panoul de moderare și poate schimba statusul rapoartelor. */
   isModerator: boolean
+  /** Are rolul Admin: vede panoul de administrare (conturi, roluri, blocare). */
+  isAdmin: boolean
 }
 
 export interface LoginInput {
@@ -153,3 +155,24 @@ export interface ChangePasswordInput {
 }
 
 export const isProfileComplete = (u: User) => Boolean(u.firstName && u.lastName && u.city)
+
+// ---- Administrare (doar rolul Admin; altfel 403 NotAdmin) ----
+//
+// GET    /api/admin/users                 -> AdminUser[] (administratorii, apoi moderatorii, apoi restul, după email)
+// POST   /api/admin/users/{id}/moderator  -> AdminUser (îi dă rolul Moderator; 404 dacă nu există)
+// DELETE /api/admin/users/{id}/moderator  -> AdminUser (îi ia rolul Moderator)
+// POST   /api/admin/users/{id}/lock       -> AdminUser (blochează contul; 409 ProtectedAccount pentru un administrator)
+// DELETE /api/admin/users/{id}/lock       -> AdminUser (deblochează contul)
+//
+// Rolul și blocarea contează imediat, și în sesiunea deja deschisă a acelui utilizator:
+// serverul verifică contul la fiecare cerere (un cont blocat primește 401, deci revine la logare).
+
+/** Un cont, așa cum îl vede administratorul. */
+export interface AdminUser extends User {
+  /** Blocat de un administrator: nu se mai poate loga. Contul și rapoartele lui rămân. */
+  isLocked: boolean
+  /** Câte rapoarte a creat. */
+  reports: number
+  /** Câte gropi ale altora a confirmat. */
+  confirmations: number
+}

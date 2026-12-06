@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useState } from 'react'
 import { api } from './index'
 import type {
+  AdminUser,
   BBox,
   ChangePasswordInput,
   ChangeStatusInput,
@@ -111,10 +112,10 @@ export function useLogout() {
   return useMutation({
     mutationFn: api.logout,
     onSuccess: () => {
+      // Nu lăsăm datele altcuiva în cache: rapoartele au câmpuri calculate pentru cel logat
+      // (isMine, confirmedByMe, nota moderatorului), iar următorul utilizator poate să nu fie moderator.
+      client.clear()
       client.setQueryData(ME, null)
-      // Nu lăsăm datele altcuiva în cache (următorul utilizator poate să nu fie moderator).
-      client.removeQueries({ queryKey: ['my-reports'] })
-      client.removeQueries({ queryKey: ['moderation'] })
     },
   })
 }
@@ -197,5 +198,28 @@ export function useChangeStatus() {
     },
     // Ex. 409 InvalidTransition (altcineva a schimbat statusul între timp): reîncărcăm lista.
     onError: () => client.invalidateQueries({ queryKey: ['moderation'] }),
+  })
+}
+
+// ---------- administrare (doar administratori) ----------
+
+const ADMIN_USERS = ['admin-users']
+
+/** Toate conturile, pentru panoul de administrare. */
+export function useAdminUsers(enabled: boolean) {
+  return useQuery({ queryKey: ADMIN_USERS, queryFn: api.getAdminUsers, enabled })
+}
+
+/** O acțiune pe un cont: rolul Moderator sau blocarea. */
+export type AdminAction = { id: string } & ({ kind: 'moderator'; on: boolean } | { kind: 'lock'; on: boolean })
+
+export function useAdminAction() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (a: AdminAction) => (a.kind === 'moderator' ? api.setModerator(a.id, a.on) : api.setLocked(a.id, a.on)),
+    // Serverul întoarce contul actualizat: îl înlocuim direct în listă, fără o cerere nouă.
+    onSuccess: (updated) =>
+      client.setQueryData<AdminUser[]>(ADMIN_USERS, (list) => list?.map((u) => (u.id === updated.id ? updated : u))),
+    onError: () => client.invalidateQueries({ queryKey: ADMIN_USERS }),
   })
 }

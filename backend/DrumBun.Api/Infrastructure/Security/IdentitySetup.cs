@@ -45,11 +45,27 @@ public static class IdentitySetup
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 return Task.CompletedTask;
             };
-            // Singurele rute cu rol sunt cele de moderare, deci „acces interzis” = nu e moderator.
+            // „Acces interzis” = lipsește rolul cerut de rută: Admin pentru /api/admin, Moderator pentru moderare.
             options.Events.OnRedirectToAccessDenied = context =>
-                ApiProblem.WriteAsync(context.HttpContext, StatusCodes.Status403Forbidden,
-                    "NotModerator", "Doar moderatorii au acces.");
+                context.Request.Path.StartsWithSegments("/api/admin")
+                    ? ApiProblem.WriteAsync(context.HttpContext, StatusCodes.Status403Forbidden,
+                        "NotAdmin", "Doar administratorii au acces.")
+                    : ApiProblem.WriteAsync(context.HttpContext, StatusCodes.Status403Forbidden,
+                        "NotModerator", "Doar moderatorii au acces.");
+
+            // Cookie-ul păstrează rolurile din momentul logării. Implicit, Identity verifică contul în bază doar
+            // la 30 de minute; noi îl verificăm la fiecare cerere (ValidationInterval = 0, mai jos): un rol dat
+            // sau luat de administrator contează imediat, iar un cont blocat sau șters (ștampila de securitate
+            // schimbată) e scos imediat din sesiune (401). Costul: câteva interogări mici în plus pe cerere.
+            // Rolurile recitite se folosesc doar pentru cererea curentă, fără să emitem un cookie nou la fiecare
+            // răspuns: un cookie nou face răspunsul „no-cache”, iar pozele n-ar mai putea fi păstrate în browser.
+            options.Events.OnValidatePrincipal = async context =>
+            {
+                await SecurityStampValidator.ValidatePrincipalAsync(context);
+                context.ShouldRenew = false;
+            };
         });
+        services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero);
 
         return services;
     }

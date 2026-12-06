@@ -39,11 +39,11 @@ interfețe, domeniul nu știe de nimic (nici de HTTP, nici de bază).
 | Folder | Ce conține | Fișiere importante |
 |---|---|---|
 | `Program.cs` | Doar **compunerea** aplicației: ce servicii există (dependency injection) și ordinea pașilor unei cereri (middleware) | — |
-| `Controllers/` | Rutele HTTP, „subțiri”: citesc cererea, cheamă un serviciu, întorc răspunsul | `AuthController` (`/api/auth/*`), `ReportsController` (`/api/reports/*`), `PhotosController` (`/api/photos/*`), `ModerationController` (`/api/moderation/*`, doar rolul Moderator), `GeocodeController` (`/api/geocode/reverse`, strada de sub pin) |
-| `Contracts/` | Forma exactă a JSON-ului, **identică** cu `frontend/src/api/types.ts` | `ReportDto`, `ModerationReportDto` (+ prioritate), `UserDto`, GeoJSON (`FeatureCollectionDto`), `CreateReportForm`, `ReverseGeocodeDto` (forma Nominatim), formatul orelor |
+| `Controllers/` | Rutele HTTP, „subțiri”: citesc cererea, cheamă un serviciu, întorc răspunsul | `AuthController` (`/api/auth/*`), `ReportsController` (`/api/reports/*`), `PhotosController` (`/api/photos/*`), `ModerationController` (`/api/moderation/*`, doar rolul Moderator), `AdminController` (`/api/admin/*`, doar rolul Admin), `GeocodeController` (`/api/geocode/reverse`, strada de sub pin) |
+| `Contracts/` | Forma exactă a JSON-ului, **identică** cu `frontend/src/api/types.ts` | `ReportDto`, `ModerationReportDto` (+ prioritate), `UserDto`, `AdminUserDto` (+ blocat, activitate), GeoJSON (`FeatureCollectionDto`), `CreateReportForm`, `ReverseGeocodeDto` (forma Nominatim), formatul orelor |
 | `Domain/` | Entitățile și regulile de business | `Report`, `ReportStatus` (+ tranzițiile permise), `ReportStatusChange`, `ReportConfirmation`, `AppUser`, `GeoPoint`, `DomainException` |
-| `Services/` | Cazurile de utilizare | `ReportService` (crearea), `ReportQueryService` (citirea), `ConfirmationService` (confirmările), `ModerationService` (lista cu prioritate, statusul), `RejectedReportsCleanup` (ștergerea respinselor expirate), `PriorityCalculator`, `PhotoRules`, `ReportMapping`, `Viewer`, `BoundingBox` |
-| `Infrastructure/` | Tot ce iese din proces, ascuns în spatele unor interfețe | `Storage/` (`IPhotoStorage` → `LocalPhotoStorage`), `Detection/` (`IDetector` → `FakeDetector`), `Geocoding/` (`IGeocoder` → `CachedGeocoder` → `NominatimGeocoder`), `Security/` (Identity, limita de logare), `DomainExceptionHandler` + `ApiProblem` (toate erorile cu cod, într-un singur loc) |
+| `Services/` | Cazurile de utilizare | `ReportService` (crearea), `ReportQueryService` (citirea), `ConfirmationService` (confirmările), `ModerationService` (lista cu prioritate, statusul), `AdminService` (conturile, rolul Moderator, blocarea), `RejectedReportsCleanup` (ștergerea respinselor expirate), `PriorityCalculator`, `PhotoRules`, `ReportMapping`, `Viewer`, `BoundingBox` |
+| `Infrastructure/` | Tot ce iese din proces, ascuns în spatele unor interfețe | `Storage/` (`IPhotoStorage` → `LocalPhotoStorage`), `Detection/` (`IDetector` → `FakeDetector`), `Geocoding/` (`IGeocoder` → `CachedGeocoder` → `NominatimGeocoder`), `Security/` (Identity, sesiunea verificată la fiecare cerere, limita de logare), `DomainExceptionHandler` + `ApiProblem` (toate erorile cu cod, într-un singur loc) |
 | `Background/` | Ce rulează singur, fără o cerere HTTP | `RejectedReportsCleanupJob` (la pornire și la fiecare 10 minute → `RejectedReportsCleanup` din `Services/`) |
 | `Data/` | Baza de date | `AppDbContext` (tabelele), `Migrations/` (istoricul schemei), `DbSeeder` + `DemoReports` (datele demo), `DatabaseStartup` |
 | `DrumBun.Api.Tests/` | Testele: unitare (fără bază) și de integrare (API-ul pornit în memorie, pe `drumbun_test`) | `DrumBunFactory`, `TestDoubles` (detector și geocodor de test) |
@@ -96,6 +96,24 @@ ModerationService: încarcă raportul (cu versiunea rândului, xmin)
                      → dacă alt moderator a schimbat raportul între timp, nu se salvează nimic: 409 (concurență optimistă)
                    răspuns: raportul recitit, cu nota (o văd doar autorul și moderatorii)
 ```
+
+### Administratorul blochează un cont (`POST /api/admin/users/{id}/lock`)
+
+```
+[Authorize(Roles = "Admin")]  nelogat → 401; cetățean sau moderator → 403 NotAdmin
+AdminService: găsește contul (UserManager) → nu există? 404
+              e administrator? 409 ProtectedAccount (deci nici tu nu te poți bloca)
+              LockoutEnd = „pentru totdeauna” + ștampilă de securitate nouă
+              răspuns: contul recitit, cu rolurile și numărul de rapoarte / confirmări
+
+Mai târziu, în sesiunea deja deschisă a contului blocat (la ORICE cerere):
+  cookie → SecurityStampValidator (IdentitySetup, la fiecare cerere): ștampila din cookie ≠ cea din bază → 401
+  frontend: un 401 în timpul lucrului → înapoi la fereastra de logare
+  logarea: parola corectă → 403 AccountLocked; parola greșită → 401 (blocarea nu se dezvăluie)
+```
+
+Rolul Moderator (`POST/DELETE /api/admin/users/{id}/moderator`) folosește același mecanism: la următoarea cerere,
+validatorul recitește rolurile din bază, deci moderarea se deschide / se închide fără relogare.
 
 ### Ștergerea automată a respinselor (fără cerere HTTP)
 

@@ -13,6 +13,7 @@ const NOW = new Date('2026-12-02T12:00:00Z')
 const CRAIOVA_LARG: BBox = [23.5, 44.1, 24.1, 44.5]
 const DEMO = { email: 'demo@gropi.ro', password: 'Demo1234!' }
 const MODERATOR = { email: 'moderator@gropi.ro', password: 'Moderator1!' }
+const ADMIN = { email: 'admin@gropi.ro', password: 'Admin1234!' }
 
 let api: Api
 
@@ -174,5 +175,62 @@ describe('rapoartele respinse se șterg după 24 h', () => {
     const after = await call(api.getMyReports())
     expect(after.some((r) => r.status === 'respins')).toBe(false)
     expect(after.length).toBe(before.length - before.filter((r) => r.status === 'respins').length)
+  })
+})
+
+describe('administrare (doar rolul Admin)', () => {
+  it('un cetățean și un moderator primesc 403 NotAdmin', async () => {
+    await call(api.login(DEMO))
+    await expectError(api.getAdminUsers(), 403, 'NotAdmin')
+    await call(api.logout())
+    await call(api.login(MODERATOR))
+    await expectError(api.getAdminUsers(), 403, 'NotAdmin')
+    await expectError(api.setLocked('user-demo', true), 403, 'NotAdmin')
+  })
+
+  it('administratorul vede conturile: întâi administratorii, apoi moderatorii, cu activitatea fiecăruia', async () => {
+    await call(api.login(DEMO))
+    const mine = await call(api.getMyReports())
+    await call(api.logout())
+
+    const me = await call(api.login(ADMIN))
+    expect(me.isAdmin).toBe(true)
+    const list = await call(api.getAdminUsers())
+    expect(list.map((u) => u.email).slice(0, 2)).toEqual([ADMIN.email, MODERATOR.email])
+    const demo = list.find((u) => u.email === DEMO.email)!
+    expect(demo).toMatchObject({ isAdmin: false, isModerator: false, isLocked: false, reports: mine.length })
+    expect(demo).not.toHaveProperty('password')
+  })
+
+  it('rolul Moderator dat de administrator contează la următoarea cerere', async () => {
+    await call(api.login(ADMIN))
+    expect((await call(api.setModerator('user-demo', true))).isModerator).toBe(true)
+    await call(api.logout())
+    expect((await call(api.login(DEMO))).isModerator).toBe(true)
+    expect((await call(api.getModerationReports())).length).toBeGreaterThan(0)
+  })
+
+  it('un cont blocat nu se mai poate loga (403 AccountLocked), până la deblocare', async () => {
+    const citizen = { email: 'blocat@example.com', password: 'Parola123!' }
+    const user = await call(api.register({ ...citizen, firstName: 'Ion', lastName: 'Pop', city: 'Craiova' }))
+    await call(api.logout())
+
+    await call(api.login(ADMIN))
+    expect((await call(api.setLocked(user.id, true))).isLocked).toBe(true)
+    await call(api.logout())
+    await expectError(api.login(citizen), 403, 'AccountLocked')
+    await expectError(api.login({ ...citizen, password: 'Gresita123!' }), 401) // blocarea nu se dezvăluie
+
+    await call(api.login(ADMIN))
+    expect((await call(api.setLocked(user.id, false))).isLocked).toBe(false)
+    await call(api.logout())
+    expect((await call(api.login(citizen))).id).toBe(user.id)
+  })
+
+  it('un administrator nu poate fi blocat (409 ProtectedAccount); un cont inexistent → 404', async () => {
+    const admin = await call(api.login(ADMIN))
+    await expectError(api.setLocked(admin.id, true), 409, 'ProtectedAccount')
+    await expectError(api.setModerator('nu-exista', true), 404)
+    await expectError(api.setLocked('nu-exista', true), 404)
   })
 })

@@ -27,7 +27,8 @@ export function useMapReports(enabled: boolean) {
     [view, center],
   )
   const query = useReportsInBBox(enabled ? fetchBBox : null)
-  const all = query.data?.features ?? EMPTY
+  // Nelogat → nicio groapă, nici măcar cele păstrate de keepPreviousData din sesiunea de dinainte.
+  const all = (enabled && query.data?.features) || EMPTY
 
   const features = useMemo(() => all.filter((f) => statusFilter.has(f.properties.status)), [all, statusFilter])
 

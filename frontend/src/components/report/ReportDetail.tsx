@@ -100,6 +100,8 @@ export function ReportDetail({ report, onClose, onShowOnMap }: Props) {
                   />
                   <span className="font-semibold">{STATUS_META[h.status].label}</span>
                   <span className="ml-2 text-(--text-muted)">{formatDate(h.at)}</span>
+                  {/* Nota moderatorului: serverul o trimite doar autorului și moderatorilor (altfel null). */}
+                  {h.note && <p className="mt-0.5 text-xs text-(--text-muted)">„{h.note}”</p>}
                 </li>
               ))}
             </ol>

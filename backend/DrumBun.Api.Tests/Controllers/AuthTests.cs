@@ -82,10 +82,10 @@ public sealed class AuthTests(DrumBunFactory factory) : IAsyncLifetime
         // Exact câmpurile din types.ts (User), fără parolă sau alte date interne.
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal(
-            ["city", "email", "firstName", "hasPassword", "id", "isModerator", "lastName"],
+            ["city", "email", "firstName", "hasPassword", "id", "isAdmin", "isModerator", "lastName"],
             json.RootElement.EnumerateObject().Select(p => p.Name).Order());
         var user = json.RootElement.Deserialize<UserDto>(JsonSerializerOptions.Web)!;
-        Assert.Equal(new UserDto(user.Id, "demo@gropi.ro", "Ana", "Ionescu", "Craiova", HasPassword: true, IsModerator: false), user);
+        Assert.Equal(new UserDto(user.Id, "demo@gropi.ro", "Ana", "Ionescu", "Craiova", HasPassword: true, IsModerator: false, IsAdmin: false), user);
 
         var me = await client.GetFromJsonAsync<UserDto>("/api/auth/me");
         Assert.Equal(user, me);
@@ -132,6 +132,21 @@ public sealed class AuthTests(DrumBunFactory factory) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
     }
 
+    [Fact]
+    public async Task A_deleted_account_loses_its_open_session_immediately()
+    {
+        // Contul e verificat în bază la fiecare cerere (IdentitySetup), nu doar la 30 de minute.
+        var email = NewEmail();
+        var user = await TestAccounts.CreateAsync(factory, email);
+        var client = await TestAccounts.LoggedInClientAsync(factory, email, TestAccounts.Password);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/auth/me")).StatusCode);
+
+        await TestAccounts.DeleteAsync(factory, user.Email!);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/reports/mine")).StatusCode);
+    }
+
     // ---- cont nou ----
 
     [Fact]
@@ -144,7 +159,7 @@ public sealed class AuthTests(DrumBunFactory factory) : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var user = await response.Content.ReadFromJsonAsync<UserDto>();
-        Assert.Equal(new UserDto(user!.Id, email, "Ion", "Pop", "Craiova", HasPassword: true, IsModerator: false), user);
+        Assert.Equal(new UserDto(user!.Id, email, "Ion", "Pop", "Craiova", HasPassword: true, IsModerator: false, IsAdmin: false), user);
         Assert.Equal(user, await client.GetFromJsonAsync<UserDto>("/api/auth/me"));
     }
 
