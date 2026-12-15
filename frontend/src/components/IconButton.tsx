@@ -1,4 +1,5 @@
 import { motion, type HTMLMotionProps } from 'motion/react'
+import { TAP } from '@/lib/motion'
 
 type Props = Omit<HTMLMotionProps<'button'>, 'aria-label'> & { label: string }
 
@@ -9,7 +10,7 @@ export function IconButton({ label, className = '', children, ...rest }: Props) 
       type="button"
       aria-label={label}
       title={label}
-      whileTap={{ scale: 0.92 }}
+      whileTap={TAP}
       className={`grid size-11 place-items-center rounded-full text-(--text) transition-colors hover:bg-(--hover-wash) ${className}`}
       {...rest}
     >

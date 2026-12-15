@@ -3,7 +3,7 @@
 > Numele aplicației: **Drum Bun** (repository `drum-bun`). Prima versiune rulează pentru Craiova.
 
 > **Document viu.** Se actualizează la fiecare schimbare care atinge backend-ul: contract API,
-> reguli de business, model de date, autentificare. Ultima actualizare: **2026-12-06**
+> reguli de business, model de date, autentificare. Ultima actualizare: **2026-12-15**
 > (sesiunea durează 4 ore fixe de la logare, fără prelungire; panoul de administrare: rolul `Admin`, `User.isAdmin`, `/api/admin/users` cu rolul Moderator și blocarea conturilor,
 > `403 AccountLocked` la logare, sesiunea verificată la fiecare cerere; anterior, 2026-12-04: crearea raportului: `POST /api/reports` cu poza, detectorul fals, pragurile în configurare, adresa prin
 > Nominatim cu cache; codurile `PhotoRequired`, `PhotoTooLarge`, `UnsupportedPhotoType`; confirmările, cu 404 pentru
@@ -429,6 +429,7 @@ Interogări PostGIS utile:
 | 2026-12-06 | Sesiunea durează 4 ore fixe de la logare (cerut de autor; înainte: 14 zile, prelungite cât e folosită); frontend-ul verifică `/api/auth/me` o dată pe minut și revine singur la logare; mock-ul expiră la fel |
 | 2026-12-06 | Sesiunea verificată în bază la fiecare cerere (`ValidationInterval = 0`, fără reemiterea cookie-ului): rolurile și blocarea contează imediat; în frontend, orice 401 în timpul lucrului întoarce la logare, iar erorile 4xx nu se mai reîncearcă |
 | 2026-12-06 | Intro 3D doar în frontend (fără schimbări de API): Craiova cu clădiri ridicate se rotește în spatele logării, iar după logare camera aterizează în harta plată; doar MapLibre, fără biblioteci noi |
+| 2026-12-15 | Clădirile 3D scoase; rămâne orașul din unghi, rotindu-se, fără texte, cu blur doar pe margini. Ecran de pornire cu pinul portocaliu care pulsează. Locația se cere la fiecare logare și se uită la deconectare, când camera revine deasupra orașului. Doar frontend, fără schimbări de API |
 | 2026-12-04 | Lustruire frontend ↔ backend: nota moderatorului afișată autorului în detaliul raportului (`ReportDetail.tsx`, ca în Dashboard); la deconectare se golește tot cache-ul frontend-ului (rapoartele au `isMine` / `confirmedByMe` / nota calculate pentru cel logat), iar harta nelogată nu mai arată gropile sesiunii anterioare |
 | 2026-12-04 | Frontend-ul legat de backend (`VITE_USE_MOCK=false`), parcurs complet în browser fără nepotriviri; `GET /api/geocode/reverse` (cere login, forma Nominatim, același cache ca la creare) pentru pinul din formular |
 | 2026-12-04 | Ștergerea respinselor implementată: `BackgroundService` la pornire + la fiecare 10 minute, 24 h de la ultima respingere, condiția verificată din nou în `DELETE`, cu poza |

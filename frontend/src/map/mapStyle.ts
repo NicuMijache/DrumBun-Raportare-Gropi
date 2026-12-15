@@ -18,7 +18,6 @@ interface Palette {
   water: string
   building: string
   buildingOutline: string
-  building3d: string // clădirile ridicate în 3D (doar în animația de la logare)
   path: string // alei, trotuare
   minor: string // străzi obișnuite
   casing: string // marginea drumurilor mari
@@ -41,7 +40,6 @@ const PALETTES: Record<Theme, Palette> = {
     water: '#202226',
     building: '#1b1b1e',
     buildingOutline: '#242428',
-    building3d: '#44444d',
     path: '#232327',
     minor: '#2f2f34',
     casing: '#1a1a1c',
@@ -62,7 +60,6 @@ const PALETTES: Record<Theme, Palette> = {
     water: '#d6d7d9',
     building: '#e5e4e0',
     buildingOutline: '#dad9d5',
-    building3d: '#fbfaf8',
     path: '#f6f6f5',
     minor: '#ffffff',
     casing: '#dedcd8',
@@ -126,46 +123,27 @@ function recolor(layer: LayerSpecification, p: Palette): Paint | null {
   }
 }
 
-/** Stratul cu clădirile ridicate în 3D; e ascuns, îl arată doar animația de la logare (useCityIntro). */
-export const BUILDINGS_3D_LAYER = 'building-3d'
-
-/**
- * Clădirile în 3D, din aceleași date ca stratul plat „building” (înălțimea `render_height` din OpenMapTiles),
- * puse imediat după el, deci sub străzi și etichete. Fără stratul „building” (alt furnizor), nu adăugăm nimic.
- */
-function withBuildings3d(layers: LayerSpecification[], p: Palette): LayerSpecification[] {
-  const i = layers.findIndex((l) => l.id === 'building')
-  if (i < 0) return layers
-  const flat = layers[i] as LayerSpecification & { source: string }
-  const extruded: LayerSpecification = {
-    id: BUILDINGS_3D_LAYER,
-    type: 'fill-extrusion',
-    source: flat.source,
-    'source-layer': 'building',
-    minzoom: 14,
-    layout: { visibility: 'none' },
-    paint: {
-      'fill-extrusion-color': p.building3d,
-      'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8],
-      'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-      'fill-extrusion-opacity': 0.92,
-      'fill-extrusion-vertical-gradient': true,
-    },
-  }
-  return [...layers.slice(0, i + 1), extruded, ...layers.slice(i + 1)]
-}
-
 /** Stilul de bază (OpenFreeMap), cu culorile înlocuite după paleta temei. Nu modifică obiectul primit. */
 export function applyPalette(style: StyleSpecification, theme: Theme): StyleSpecification {
   const p = PALETTES[theme]
   return {
     ...style,
-    layers: withBuildings3d(
-      style.layers.map((layer) => {
-        const paint = recolor(layer, p)
-        return paint ? ({ ...layer, paint: { ...layer.paint, ...paint } } as LayerSpecification) : layer
-      }),
-      p,
+    layers: style.layers.map((layer) => {
+      const paint = recolor(layer, p)
+      return paint ? ({ ...layer, paint: { ...layer.paint, ...paint } } as LayerSpecification) : layer
+    }),
+  }
+}
+
+/**
+ * Același stil, fără texte pe hartă (numele străzilor, cartierelor, numerele drumurilor): straturile
+ * de tip „symbol” devin invizibile. Folosit în spatele ferestrei de logare, ca fundalul să rămână liniștit.
+ */
+export function withoutLabels(style: StyleSpecification): StyleSpecification {
+  return {
+    ...style,
+    layers: style.layers.map((layer) =>
+      layer.type === 'symbol' ? ({ ...layer, layout: { ...layer.layout, visibility: 'none' } } as LayerSpecification) : layer,
     ),
   }
 }

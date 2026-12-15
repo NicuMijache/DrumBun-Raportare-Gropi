@@ -1,7 +1,7 @@
 import { motion } from 'motion/react'
 import { Clock3, ImageOff, WifiOff } from 'lucide-react'
 import type { ReactNode, Ref } from 'react'
-import { BOUNCY } from '@/lib/motion'
+import { BOUNCY, TAP } from '@/lib/motion'
 
 /*
   Ecranele care înlocuiesc formularul după apăsarea pe „Trimite”:
@@ -98,7 +98,7 @@ export function OutcomeView({ outcome, primary, secondary }: { outcome: Outcome;
       <div className="space-y-2">
         <motion.button
           type="button"
-          whileTap={{ scale: 0.97 }}
+          whileTap={TAP}
           onClick={primary.onClick}
           className="h-12 w-full rounded-full bg-(--accent) font-bold text-(--accent-contrast)"
         >

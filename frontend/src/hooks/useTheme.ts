@@ -67,20 +67,26 @@ export function useTheme() {
     (origin?: ThemeOrigin) => {
       const next: Theme = theme === 'dark' ? 'light' : 'dark'
       store(next)
+      const root = document.documentElement
+      // Cât se schimbă culorile, tranzițiile CSS sunt oprite (`.theme-switching` în index.css): altfel
+      // fiecare buton și-ar anima singur culoarea, cu întârziere față de restul paginii.
+      root.classList.add('theme-switching')
       const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       if (!document.startViewTransition || reduce) {
-        setTheme(next)
+        flushSync(() => setTheme(next))
+        root.dataset.theme = next
+        // Două cadre: browserul desenează întâi culorile noi, abia apoi repornim tranzițiile.
+        requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-switching')))
         return
       }
       // Centrul cercului și raza până la cel mai îndepărtat colț al ecranului (ca să-l acopere tot).
       const x = origin?.x ?? window.innerWidth
       const y = origin?.y ?? 0
       const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
-      const root = document.documentElement
       root.style.setProperty('--vt-x', `${x}px`)
       root.style.setProperty('--vt-y', `${y}px`)
       root.style.setProperty('--vt-r', `${radius}px`)
-      document.startViewTransition(() => {
+      const transition = document.startViewTransition(() => {
         // Tema nouă trebuie să fie în pagină când se termină această funcție: flushSync aplică
         // imediat starea React, iar atributul îl punem direct. Nu așteptăm cadre aici (browserul
         // nu desenează cât rulează funcția); harta se recolorează oricum în timpul animației,
@@ -88,6 +94,7 @@ export function useTheme() {
         flushSync(() => setTheme(next))
         root.dataset.theme = next
       })
+      void transition.finished.finally(() => root.classList.remove('theme-switching'))
     },
     [theme],
   )

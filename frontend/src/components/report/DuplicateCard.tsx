@@ -8,7 +8,7 @@ import { StatusDot } from '@/components/StatusDot'
 import { distanceMeters, formatDistance, type LatLng } from '@/lib/geo'
 import { pluralRo } from '@/lib/plural'
 import { STATUS_META } from '@/lib/status'
-import { SMOOTH } from '@/lib/motion'
+import { SMOOTH, TAP } from '@/lib/motion'
 
 /** Sub această distanță presupunem că poate fi aceeași groapă. */
 export const DUPLICATE_RADIUS_M = 30
@@ -94,7 +94,7 @@ function Suggestion({
         <div className="mt-3 flex gap-2">
           <motion.button
             type="button"
-            whileTap={{ scale: 0.96 }}
+            whileTap={TAP}
             disabled={c.pending}
             onClick={() => c.confirm({ onSuccess: () => onConfirmed({ ...report, confirmations: c.confirmations + 1, confirmedByMe: true }) })}
             className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-(--accent) text-sm font-bold text-(--accent-contrast) disabled:opacity-60"

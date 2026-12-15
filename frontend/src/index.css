@@ -89,6 +89,66 @@ body {
   color: var(--text);
 }
 
+/* Cât se schimbă tema, tranzițiile sunt oprite (clasa o pune useTheme), altfel culorile s-ar „târî”
+   peste animația cu cercul. */
+.theme-switching,
+.theme-switching * {
+  transition: none !important;
+}
+
+/* Fundalul ferestrei de logare: clar în centru, blurat (și puțin umbrit) doar spre margini. */
+.edge-blur {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  -webkit-mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 35%, #000 100%);
+  mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 35%, #000 100%);
+}
+
+/* Ecranul de pornire: pinul portocaliu, cu două unde care pornesc din el pe rând, ca un semnal pe hartă. */
+.splash-pin {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--accent);
+}
+.splash-pin::before,
+.splash-pin::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 2px solid var(--accent);
+  border-radius: inherit;
+  animation: splash-ring 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+.splash-pin::after {
+  animation-delay: 0.8s;
+}
+@keyframes splash-ring {
+  from { transform: scale(1); opacity: 0.7; }
+  to { transform: scale(3.2); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash-pin::before,
+  .splash-pin::after { animation: none; opacity: 0; }
+}
+
+/* Parolă greșită: câmpul se scutură scurt (doar transform, ieftin). */
+@keyframes field-shake {
+  0%, 100% { transform: translateX(0); }
+  17% { transform: translateX(-10px); }
+  33% { transform: translateX(10px); }
+  50% { transform: translateX(-6px); }
+  67% { transform: translateX(6px); }
+  83% { transform: translateX(-3px); }
+}
+.field-shake {
+  animation: field-shake 360ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .field-shake { animation: none; }
+}
+
 /*
   Panou de sticlă mată (pentru panourile cu text: raportare, detaliu, cont), construit doar din fundal + umbre (fără pseudo-elemente, ca să meargă
   pe orice element, poziționat sau nu):

@@ -14,7 +14,6 @@ export function AuthDialog() {
   return (
     <Modal
       hero={!user}
-      eyebrow={user ? undefined : 'Drum Bun · detecție automată cu AI'}
       title={
         user ? (
           'Completează profilul'
@@ -26,7 +25,6 @@ export function AuthDialog() {
           </>
         )
       }
-      subtitle={user ? undefined : 'Intră în cont ca să vezi harta gropilor din oraș și să raportezi una nouă.'}
     >
       {user ? (
         <ProfileForm

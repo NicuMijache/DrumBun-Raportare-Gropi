@@ -1,80 +1,72 @@
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect } from 'react'
 import { CRAIOVA } from '@/lib/config'
-import { BUILDINGS_3D_LAYER } from './mapStyle'
 
 /*
-  Animația de la deschiderea site-ului, în două momente (varianta aleasă de autor, 2026-12-06):
+  Scena din spatele ferestrei de logare (2026-12-06, simplificată la cererea autorului pe 2026-12-15:
+  fără clădiri ridicate în 3D, doar harta văzută din unghi):
 
-  1. Cât nimeni nu e logat: în spatele ferestrei de logare, centrul Craiovei văzut înclinat, cu clădirile
-     ridicate în 3D, iar camera se rotește încet în jurul lui.
+  1. Cât nimeni nu e logat: Craiova văzută înclinat, de sus, iar camera se rotește încet în jurul centrului.
+     Tot aici revine camera după deconectare, de oriunde ar fi fost (de ex. de la locația utilizatorului).
   2. După logare: camera coboară lin și se îndreaptă în harta normală, plată.
 
-  Fără biblioteci noi: e chiar harta MapLibre (înclinare = `pitch`, rotire = `bearing`), plus stratul
-  de clădiri 3D din mapStyle.ts. Cu „mișcare redusă” cerută în sistem: imaginea 3D stă pe loc.
+  Fără biblioteci noi: e chiar harta MapLibre (înclinare = `pitch`, rotire = `bearing`).
+  Cu „mișcare redusă” cerută în sistem: imaginea înclinată stă pe loc.
 */
 
-/** Cadrul scenei: centrul Craiovei, de aproape, înclinat la maximum (60°). */
+/** Cadrul scenei: tot orașul, înclinat la maximum (60°). */
 const SCENE = {
   center: [CRAIOVA.longitude, CRAIOVA.latitude] as [number, number],
-  zoom: 15.2,
+  zoom: 14,
   pitch: 60,
-  bearing: -25,
+  bearing: -20,
 }
 
-/** Rotirea: câte un sfert de cerc, legate între ele (3° pe secundă, deci un tur în 2 minute). */
+/** Rotirea: câte un sfert de cerc, legate între ele (1,5° pe secundă, deci un tur în 4 minute). */
 const STEP_DEGREES = 90
-const DEGREES_PER_SECOND = 3
-
-const showBuildings = (map: MapLibreMap, visible: boolean) => {
-  if (map.getLayer(BUILDINGS_3D_LAYER)) map.setLayoutProperty(BUILDINGS_3D_LAYER, 'visibility', visible ? 'visible' : 'none')
-}
+const DEGREES_PER_SECOND = 1.5
 
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** `active` = nimeni logat (scena 3D); când devine false, camera aterizează în harta plată. */
+/** `active` = nimeni logat (scena înclinată); când devine false, camera aterizează în harta plată. */
 export function useCityIntro(map: MapLibreMap | null, active: boolean) {
   useEffect(() => {
     if (!map) return
 
     if (active) {
-      showBuildings(map, true)
       if (prefersReducedMotion()) {
         map.jumpTo(SCENE)
         return
       }
-      // O mișcare lungă în loc de o mișcare la fiecare cadru: harta anunță „moveend” o dată la 30 s,
+      // O mișcare lungă în loc de o mișcare la fiecare cadru: harta anunță „moveend” o dată la 60 s,
       // nu de 60 de ori pe secundă (altfel aplicația s-ar redesena continuu).
       let stopped = false
-      const spin = () => {
+      const next = () => {
         if (stopped) return
+        // Dacă zborul spre scenă a fost întrerupt (ex. de închiderea unui panou la deconectare),
+        // îl reluăm; altfel rotim camera încă un sfert de cerc.
+        if (map.getPitch() < SCENE.pitch - 1) {
+          map.easeTo({ ...SCENE, bearing: map.getBearing(), duration: 2400 })
+          return
+        }
         map.rotateTo(map.getBearing() + STEP_DEGREES, {
           duration: (STEP_DEGREES / DEGREES_PER_SECOND) * 1000,
           easing: (t) => t, // viteză constantă, fără încetiniri între sferturi
         })
       }
-      map.on('moveend', spin) // după ridicarea camerei, apoi după fiecare sfert de cerc
-      map.easeTo({ ...SCENE, duration: 2600 })
+      map.on('moveend', next) // după ridicarea camerei, apoi după fiecare sfert de cerc
+      // flyTo, nu easeTo: de la locația utilizatorului camera se ridică întâi, apoi se înclină peste oraș.
+      map.flyTo({ ...SCENE, duration: 3600 })
       return () => {
         stopped = true
-        map.off('moveend', spin)
+        map.off('moveend', next)
       }
     }
 
-    // Aterizarea: din scena înclinată înapoi în harta plată. Clădirile 3D se ascund abia când harta e
-    // din nou plată (de sus, ar arăta oricum ca cele plate). Dacă între timp App zboară la locația
+    // Aterizarea: din scena înclinată înapoi în harta plată. Dacă între timp App zboară la locația
     // utilizatorului, zborul acela (tot plat, vezi MapView.flyTo) îl înlocuiește pe acesta.
-    const hideWhenFlat = () => {
-      if (map.getPitch() < 1) showBuildings(map, false)
-    }
-    map.on('moveend', hideWhenFlat)
     if (map.getPitch() >= 1) {
-      map.flyTo({ center: SCENE.center, zoom: CRAIOVA.zoom, pitch: 0, bearing: 0, duration: 2400 })
-    } else {
-      hideWhenFlat()
-    }
-    return () => {
-      map.off('moveend', hideWhenFlat)
+      map.flyTo({ center: SCENE.center, zoom: CRAIOVA.zoom, pitch: 0, bearing: 0, duration: 3000 })
     }
   }, [map, active])
 }

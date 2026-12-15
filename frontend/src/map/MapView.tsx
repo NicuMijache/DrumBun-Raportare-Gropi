@@ -8,8 +8,9 @@ import { CRAIOVA } from '@/lib/config'
 import type { LatLng } from '@/lib/geo'
 import type { Theme } from '@/hooks/useTheme'
 import { ClusterMarker, ReportMarker, ReportPin, UserLocationMarker } from './markers'
-import { useCityIntro } from './useCityIntro'
 import { isCluster, useClusters } from './useClusters'
+import { withoutLabels } from './mapStyle'
+import { useCityIntro } from './useCityIntro'
 import { useMapStyle } from './useMapStyle'
 import type { Coords } from './useGeolocation'
 
@@ -56,8 +57,13 @@ interface Props {
   pinLocked?: boolean
   /** Arată și rapoartele respinse (doar în dashboard-ul moderatorului; cetățenii nu le văd pe hartă). */
   showRejected?: boolean
-  /** Scena 3D din spatele ferestrei de logare (vezi useCityIntro); când devine false, camera aterizează. */
+  /**
+   * Fundalul ferestrei de logare: orașul văzut din unghi, rotindu-se încet, fără numele străzilor
+   * (vezi useCityIntro). Când devine false, camera aterizează în harta plată.
+   */
   intro?: boolean
+  /** Harta s-a încărcat prima dată (ecranul de pornire poate dispărea). */
+  onReady?: () => void
   /** Comenzi pentru hartă din exterior (butoanele de zoom, „Locația mea”). */
   ref?: Ref<MapViewHandle>
 }
@@ -75,18 +81,19 @@ export function MapView({
   pinLocked = false,
   showRejected = false,
   intro = false,
+  onReady,
   onEmptyClick,
   ref,
 }: Props) {
   const mapRef = useRef<MapRef>(null)
   const [view, setView] = useState<{ bounds: BBox | null; zoom: number }>({ bounds: null, zoom: CRAIOVA.zoom })
-  /** Harta MapLibre, după ce s-a încărcat (animația de la logare are nevoie de ea). */
+  /** Harta MapLibre, după ce s-a încărcat (scena de la logare are nevoie de ea). */
   const [loadedMap, setLoadedMap] = useState<MapLibreMap | null>(null)
   useCityIntro(loadedMap, intro)
 
   useImperativeHandle(ref, () => ({
     // flyTo respectă automat prefers-reduced-motion (MapLibre sare peste animație).
-    // pitch / bearing 0: aterizează mereu în harta plată, chiar dacă pornește din scena 3D de la logare.
+    // pitch / bearing 0: aterizează mereu în harta plată, chiar dacă pornește din scena înclinată de la logare.
     flyTo: (c, zoom = 16) =>
       mapRef.current?.flyTo({ center: [c.longitude, c.latitude], zoom, pitch: 0, bearing: 0, duration: 2200 }),
     zoomIn: () => mapRef.current?.zoomIn(),
@@ -179,7 +186,12 @@ export function MapView({
 
   // Stilul propriu (culorile variantei „B”), pe tema curentă. Până sosește, nu desenăm harta,
   // ca să nu apară o clipă cu culorile vechi; la schimbarea temei, MapLibre schimbă doar culorile.
-  const mapStyle = useMapStyle(theme)
+  // Fără texte: MapLibre compară stilurile și schimbă doar vizibilitatea straturilor, fără reîncărcare.
+  const baseStyle = useMapStyle(theme)
+  const mapStyle = useMemo(
+    () => (!intro || typeof baseStyle !== 'object' ? baseStyle : withoutLabels(baseStyle)),
+    [baseStyle, intro],
+  )
   if (!mapStyle) return null
 
   return (
@@ -191,6 +203,7 @@ export function MapView({
       onLoad={(e) => {
         setLoadedMap(e.target)
         syncView(e)
+        onReady?.()
       }}
       onMoveStart={onMoveStart}
       onMoveEnd={syncView}

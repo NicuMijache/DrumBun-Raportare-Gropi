@@ -16,6 +16,7 @@ import { PANEL_INSET } from '@/components/panel'
 import { ReportButton } from '@/components/ReportButton'
 import { ReportDetail } from '@/components/report/ReportDetail'
 import { ReportPanel } from '@/components/report/ReportPanel'
+import { SplashScreen } from '@/components/SplashScreen'
 import { StatusFilter } from '@/components/StatusFilter'
 import { TopActions } from '@/components/TopActions'
 import { useMapReports } from '@/hooks/useMapReports'
@@ -23,6 +24,7 @@ import { useReportFlow } from '@/hooks/useReportFlow'
 import { ROUTES, useRoute } from '@/hooks/useRoute'
 import { useSelection } from '@/hooks/useSelection'
 import { useSession } from '@/hooks/useSession'
+import { useSplash } from '@/hooks/useSplash'
 import { useTheme } from '@/hooks/useTheme'
 import { useToast } from '@/hooks/useToast'
 import { fadeInOut } from '@/lib/motion'
@@ -43,7 +45,6 @@ const MapView = lazy(() => import('@/map/MapView').then((m) => ({ default: m.Map
 */
 export default function App() {
   const { theme, toggle } = useTheme()
-  const { state: geo, locate } = useGeolocation()
   const mapRef = useRef<MapViewHandle>(null)
   const toast = useToast()
   const selection = useSelection(mapRef)
@@ -60,12 +61,20 @@ export default function App() {
       selection.clear()
       setAccountOpen(false)
       setProfileOpen(false)
+      setGeoNoticeClosed(false)
     },
     onLoggedIn: (u) => toast.show(`Bine ai venit, ${u.firstName}!`),
   })
   /** Harta e accesibilă doar după logare (și cu profilul complet). Până atunci vedem doar fereastra de logare. */
   const locked = session !== 'open'
   const map = useMapReports(!locked)
+  // Locația o cerem doar după logare și o uităm la deconectare (vezi useGeolocation).
+  const { state: geo, locate } = useGeolocation(!locked)
+
+  /** Ecranul de pornire: stă până știm cine e logat și până se desenează harta (vezi useSplash). */
+  const [mapReady, setMapReady] = useState(false)
+  const onMapReady = useCallback(() => setMapReady(true), [])
+  const splash = useSplash({ sessionKnown: session !== 'pending', mapReady })
 
   // Dashboard-ul e doar pentru moderatori, panoul de administrare doar pentru administratori;
   // oricine altcineva ajunge pe aceste adrese e trimis la hartă.
@@ -89,13 +98,13 @@ export default function App() {
   const reporting = report.pin !== null
   const panelOpen = reporting || selection.selected !== null || accountOpen
 
-  // Când primim locația (prima dată sau din butonul „Locația mea”), zburăm lin acolo. Cât nimeni nu e
-  // logat, harta e scena 3D din spatele logării; zborul vine abia după logare (aterizarea, la tine).
+  // Când primim locația (după logare sau din butonul „Locația mea”), zburăm lin acolo. Înainte de logare
+  // nu există locație, deci nici pinul „tu ești aici”, iar camera stă în scena înclinată de deasupra orașului.
   const userCoords = geo.status === 'ok' ? geo.coords : null
   const userPoint = userCoords && { lat: userCoords.latitude, lng: userCoords.longitude }
   useEffect(() => {
-    if (userCoords && !locked) mapRef.current?.flyTo(userCoords)
-  }, [userCoords, locked])
+    if (userCoords) mapRef.current?.flyTo(userCoords)
+  }, [userCoords])
 
   function goToMyLocation() {
     if (userCoords) {
@@ -174,8 +183,9 @@ export default function App() {
             onEmptyClick={selection.selected ? selection.close : undefined}
             selectedId={selection.selected?.id ?? null}
             onSelectReport={(r) => openDetail(r)}
-            // Înainte de logare: orașul în 3D, rotindu-se încet; la logare, camera aterizează.
-            intro={session === 'locked'}
+            // În spatele ferestrei de logare: orașul din unghi, rotindu-se încet, fără numele străzilor.
+            intro={locked}
+            onReady={onMapReady}
           />
         </Suspense>
       </div>
@@ -303,8 +313,10 @@ export default function App() {
         </>
       )}
 
-      {/* Ultimul în pagină: fereastra de logare (obligatorie) stă deasupra a tot */}
-      <AnimatePresence>{session === 'locked' && <AuthDialog key="auth" />}</AnimatePresence>
+      {/* Ultimul în pagină: fereastra de logare (obligatorie) stă deasupra a tot. Apare abia după
+          ecranul de pornire, ca să intre lin, nu „dintr-odată”. */}
+      <AnimatePresence>{session === 'locked' && !splash && <AuthDialog key="auth" />}</AnimatePresence>
+      <AnimatePresence>{splash && <SplashScreen key="splash" />}</AnimatePresence>
       <AnimatePresence>
         {profileOpen && user && <ProfileDialog key="profile" user={user} onClose={closeProfile} />}
       </AnimatePresence>
