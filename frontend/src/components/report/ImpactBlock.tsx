@@ -4,7 +4,7 @@ import { useConfirmation } from '@/api/queries'
 import { CONFIRMABLE, type Report } from '@/api/types'
 import { errorMessages } from '@/components/account/errors'
 import { pluralRo } from '@/lib/plural'
-import { BOUNCY, SNAPPY } from '@/lib/motion'
+import { BOUNCY, SNAPPY, TAP } from '@/lib/motion'
 
 type Props = Pick<Report, 'id' | 'status' | 'confirmations' | 'confirmedByMe' | 'isMine'>
 
@@ -58,7 +58,7 @@ export function ImpactBlock(report: Props) {
             onClick={c.toggle}
             disabled={c.pending}
             aria-pressed={c.confirmedByMe}
-            whileTap={{ scale: 0.94 }}
+            whileTap={TAP}
             className={`flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-bold transition-colors ${
               c.confirmedByMe
                 ? 'border border-(--accent) text-(--accent-text) hover:bg-(--accent)/10'

@@ -32,5 +32,11 @@ export const fadeInOut = {
   transition: FADE,
 } as const
 
-/** Reacția la apăsare a butoanelor mari (hover ușor mai mare, apăsare ușor mai mică). */
-export const press = { whileHover: { scale: 1.03 }, whileTap: { scale: 0.96 } } as const
+/**
+ * Apăsarea oricărui buton (`whileTap={TAP}`): se micșorează la 97% în 150 ms, aceeași peste tot.
+ * Destul cât să se simtă, fără să pară că butonul „cade”.
+ */
+export const TAP = { scale: 0.97, transition: { duration: 0.15, ease: 'easeOut' } } as const
+
+/** Reacția butoanelor mari care plutesc peste hartă: hover ușor mai mare, apăsare ca la toate. */
+export const press = { whileHover: { scale: 1.03 }, whileTap: TAP } as const

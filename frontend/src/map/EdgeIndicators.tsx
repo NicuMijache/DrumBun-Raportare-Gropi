@@ -169,9 +169,9 @@ export function EdgeIndicators({ features, center, view, project, leftInset, hid
                 aria-label={label}
                 title={label}
                 onClick={() => onGo(ind.nearest.at)}
-                initial={{ opacity: 0, scale: 0.8 }}
+                initial={{ opacity: 0, scale: 0.97 }}
                 animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.8 }}
+                exit={{ opacity: 0, scale: 0.97 }}
                 transition={SNAPPY}
                 {...press}
                 className="glass pointer-events-auto absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full py-1 pr-2.5 pl-1"

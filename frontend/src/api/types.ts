@@ -156,6 +156,12 @@ export interface ChangePasswordInput {
 
 export const isProfileComplete = (u: User) => Boolean(u.firstName && u.lastName && u.city)
 
+/**
+ * O sesiune durează 4 ore fixe de la logare, fără prelungire (decis 2026-12-06). După aceea serverul
+ * răspunde 401 la orice cerere, iar aplicația revine la fereastra de logare.
+ */
+export const SESSION_LIFETIME_HOURS = 4
+
 // ---- Administrare (doar rolul Admin; altfel 403 NotAdmin) ----
 //
 // GET    /api/admin/users                 -> AdminUser[] (administratorii, apoi moderatorii, apoi restul, după email)

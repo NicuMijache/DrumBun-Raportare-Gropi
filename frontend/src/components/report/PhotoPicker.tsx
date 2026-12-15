@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { ImagePlus, LoaderCircle, RefreshCw, Trash2 } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
 import { PhotoError, preparePhoto, type PreparedPhoto } from '@/lib/image'
-import { SNAPPY } from '@/lib/motion'
+import { SNAPPY, TAP } from '@/lib/motion'
 
 interface Props {
   photo: PreparedPhoto | null
@@ -58,9 +58,9 @@ export function PhotoPicker({ photo, onChange }: Props) {
         {photo ? (
           <motion.figure
             key={photo.previewUrl}
-            initial={{ opacity: 0, scale: 0.96 }}
+            initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.96 }}
+            exit={{ opacity: 0, scale: 0.97 }}
             transition={SNAPPY}
             className="relative overflow-hidden rounded-2xl bg-(--field)"
           >
@@ -98,7 +98,7 @@ export function PhotoPicker({ photo, onChange }: Props) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            whileTap={{ scale: 0.98 }}
+            whileTap={TAP}
             aria-describedby={error ? 'photo-error' : undefined}
             className={`flex h-40 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed bg-(--field) text-sm transition-colors ${
               dragOver ? 'border-(--accent) text-(--text)' : 'border-current/25 text-(--text-muted)'

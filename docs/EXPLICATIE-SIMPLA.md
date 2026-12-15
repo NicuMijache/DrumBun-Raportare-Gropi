@@ -124,8 +124,7 @@ Ce se întâmplă când apeși „Trimite raportul”:
 2. **După deconectare, harta nu mai arată gropile celui de dinainte.** Browserul ținea minte ultima listă. Acum, la
    deconectare, golim toată memoria (cache-ul), pentru că rapoartele conțin lucruri personale („e al meu”, „l-am
    confirmat”, nota).
-3. **Fișierele de lucru nu mai merg pe GitHub:** `CLAUDE.md`, `.claude/` și notele de predare (`docs/HANDOFF-*`)
-   sunt în `.gitignore`. Le-am păstrat pe calculator, dar Git le ignoră.
+3. **Notițele de lucru personale nu mai merg pe GitHub:** rămân doar pe calculator, iar Git le ignoră.
 
 ### Panoul de administrare (6 decembrie, înaintea pasului 11)
 - **Ce e:** o pagină nouă, `/admin`, doar pentru **administrator** (contul demo `admin@gropi.ro`). Pe hartă apare
@@ -150,6 +149,29 @@ Ce se întâmplă când apeși „Trimite raportul”:
 
 ---
 
+### Sesiunea de 4 ore (6 decembrie)
+- **Ce e:** brățara (cookie-ul) ține acum **4 ore fixe** de la logare. Înainte ținea 14 zile și se prelungea cât
+  foloseai aplicația. Acum nu se mai prelungește: chiar dacă lucrezi tot timpul, după 4 ore te loghezi din nou.
+- **Cum te deconectează singură:** aplicația întreabă serverul o dată pe minut „mai sunt logat?”
+  (`GET /api/auth/me`). După 4 ore serverul spune „nu” (401) și apare fereastra de logare, fără să apeși nimic.
+- **Cum știm că merge:** 3 teste noi în backend, cu un **ceas fals** pe care îl dăm înainte cu 4 ore fără să
+  așteptăm (inclusiv: folosită des tot expiră; schimbarea parolei nu o prelungește) și unul în mock.
+
+### Pornirea aplicației și fereastra de logare (15 decembrie)
+- **Când deschizi site-ul:** apare un ecran simplu, cu un punct portocaliu care pulsează ca un semnal pe hartă și
+  numele „Drum Bun”. Stă cât se încarcă harta și cât aflăm dacă ești logat (minim 1,2 secunde, ca să nu clipească).
+- **Apoi:** ecranul se stinge și fereastra de logare intră lin. În spate e Craiova văzută din unghi, ca dintr-o
+  dronă, fără numele străzilor, iar camera se rotește încet. Fundalul e clar în centru și blurat spre margini, ca
+  fereastra să se vadă bine.
+- **După logare:** camera coboară în harta normală, plată. Abia acum aplicația îți cere locația (la fiecare logare)
+  și zboară la tine. **La deconectare** locația e uitată, iar camera urcă înapoi deasupra orașului.
+- **Parolă greșită:** câmpurile se fac roșii și se scutură scurt, ca un „nu” din cap.
+- **Am renunțat la clădirile ridicate în 3D**; a rămas doar unghiul din care se vede orașul.
+- **Unde:** `frontend/src/components/SplashScreen.tsx`, `frontend/src/hooks/useSplash.ts` (ecranul de pornire),
+  `frontend/src/map/useCityIntro.ts` (camera) și `frontend/src/map/useGeolocation.ts` (locația).
+
+---
+
 ## 3. Cum știm că nu am stricat nimic: testele
 
 Un **test** e un mic robot care face un lucru în aplicație și verifică rezultatul. De exemplu: „încearcă să
@@ -157,8 +179,8 @@ confirmi propria groapă și verifică dacă primești 403”.
 
 | Unde | Câte teste | Comanda |
 |---|---|---|
-| Backend | **300** | din `backend`: `dotnet test` |
-| Frontend | **55** | din `frontend`: `npm test` |
+| Backend | **303** | din `backend`: `dotnet test` |
+| Frontend | **58** | din `frontend`: `npm test` |
 
 Toate trec. Dacă schimbi ceva și un test pică, știi imediat ce ai stricat.
 
@@ -196,7 +218,7 @@ Apoi deschide `http://localhost:5173` și intră cu `demo@gropi.ro` / `Demo1234!
 | **Endpoint / rută** | O singură comandă din meniu, de exemplu `GET /api/reports/mine` („dă-mi rapoartele mele”) |
 | **GET / POST / PUT / DELETE** | „Dă-mi” / „fă ceva nou” / „schimbă” / „șterge” |
 | **JSON** | Felul în care își scriu bilețele sala și bucătăria: `{ "status": "verificat" }` |
-| **Cookie** | Brățara de la intrare: dovada că ești logat |
+| **Cookie** | Brățara de la intrare: dovada că ești logat. Ține **4 ore** de la logare, apoi trebuie să intri din nou |
 | **200 / 201 / 204** | „Gata” / „Gata, am creat ceva nou” / „Gata, n-am nimic de spus” |
 | **400** | „Ai cerut ceva greșit” (de exemplu coordonate imposibile) |
 | **401** | „Nu știu cine ești”: nu ești logat |
@@ -221,7 +243,10 @@ Apoi deschide `http://localhost:5173` și intră cu `demo@gropi.ro` / `Demo1234!
 
 ### Acum
 - [x] Commit + push pentru pasul 10 (`c5b734b`).
-- [ ] **Commit + push** pentru lustruirea de pe 4 decembrie și pentru panoul de administrare.
+- [x] Commit + push pentru lustruirea de pe 4 decembrie și panoul de administrare (`f70b2c8`, unit în `main` prin PR #3).
+- [x] Commit + push pentru sesiunea de 4 ore (`c293d90`) și pentru ecranul de pornire, scena de la logare și locația
+  cerută doar după logare (15 decembrie).
+- [ ] Publicarea pe un server gratuit Oracle Cloud (pașii sunt pregătiți într-o notiță locală).
 - [ ] Opțional: șterge contul de test făcut la verificare, `test-pas10@example.com`, din baza `drumbun`:
   `DELETE FROM "AspNetUsers" WHERE "Email" = 'test-pas10@example.com';`
   Raportul de test „Test pas 10” e respins și se șterge singur în 24 h.

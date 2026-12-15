@@ -63,7 +63,7 @@ codul pe care îl testează:
 | `lib/plural.test.ts`       | acordul în română: „1 confirmare”, „19 confirmări”, „20 de confirmări”, „101 confirmări” |
 | `lib/status.test.ts`       | ștergerea respinselor după 24 h, trecerile de status permise moderatorului             |
 | `lib/image.test.ts`        | validarea pozei: JPG / PNG / WebP acceptate, HEIC cu mesaj explicit, max. 25 MB       |
-| `map/mapStyle.test.ts`     | stilul hărții: ce straturi se recolorează, tenta caldă doar pe bulevarde, fără mutații |
+| `map/mapStyle.test.ts`     | stilul hărții: ce straturi se recolorează, tenta caldă doar pe bulevarde, fără mutații; harta fără texte din spatele logării |
 | `api/mock/mock.test.ts`    | regulile de business: 401 fără logare, OwnReport, StatusNotConfirmable, o confirmare de persoană, acces doar pentru moderator, InvalidTransition, nota în istoric, ștergerea după 24 h |
 
 Testele mock-ului descriu exact comportamentul cerut backend-ului (aceleași coduri de eroare), deci vor servi
@@ -368,10 +368,35 @@ Acțiunile, „Fă-l moderator” / „Scoate moderatorul” și „Blochează�
 contului; răspunsul serverului (contul actualizat) înlocuiește rândul în listă, fără o cerere nouă. Un administrator
 nu poate fi blocat (butonul e dezactivat; serverul răspunde oricum 409 `ProtectedAccount`).
 
-**Sesiunea închisă de server.** Dacă serverul răspunde 401 în timpul lucrului (cont blocat de administrator, cont
-șters, sesiune expirată), `main.tsx` golește utilizatorul din cache și aplicația revine la fereastra de logare.
+**Sesiunea închisă de server.** O sesiune durează 4 ore fixe de la logare (`SESSION_LIFETIME_HOURS`). `useMe` recitește
+`/api/auth/me` o dată pe minut, deci după expirare aplicația revine singură la logare. Dacă serverul răspunde 401 în
+timpul lucrului (sesiune expirată, cont blocat de administrator, cont șters), `main.tsx` golește utilizatorul din
+cache și aplicația revine la fereastra de logare.
 Erorile 4xx nu se mai reîncearcă (TanStack Query reîncearcă implicit de 3 ori): un 401 / 403 / 404 dă același
 răspuns și a doua oară, deci îl arătăm imediat.
+
+**Pornirea și logarea (varianta „Pinul”).** Cât nu știm încă dacă utilizatorul e logat și harta nu s-a
+desenat, peste tot stă `SplashScreen`: un punct portocaliu din care pornesc pe rând două unde (CSS, `.splash-pin`)
+și numele „Drum Bun”. `useSplash` îl ține cel puțin 1,2 s (să nu „clipească”) și cel mult 6 s dacă harta nu se
+încarcă; apoi se stinge (opacitate, conținutul la 97%) și abia atunci intră fereastra de logare, ca să nu apară
+„dintr-odată”. În spatele logării, `useCityIntro` arată orașul din unghi (pitch 60°, zoom 14), fără texte
+(`withoutLabels` ascunde straturile „symbol”), iar camera se rotește încet (1,5°/s, câte 90° înlănțuite pe
+`moveend`, ca React să nu se re-randeze la fiecare cadru). Fundalul ferestrei e clar în centru și blurat doar
+spre margini (`Backdrop edges`, clasa `.edge-blur`). După logare camera coboară în harta plată (`flyTo` cu
+`pitch: 0, bearing: 0`), iar la deconectare urcă înapoi în scena înclinată, de oriunde ar fi fost. Cu „mișcare
+redusă” din sistem, scena stă pe loc. (Clădirile ridicate în 3D din prima variantă au fost scoase.)
+
+**Locația, doar după logare.** `useGeolocation(enabled)` cere poziția la fiecare logare (`maximumAge: 0`) și o
+uită la deconectare; un răspuns sosit după deconectare e ignorat. Deci fereastra de logare nu arată niciodată
+pinul „tu ești aici”. Browserul ține minte permisiunea dată site-ului: o cere o singură dată, apoi doar citește poziția.
+
+**Reguli de mișcare comune** (`lib/motion.ts`, `index.css`):
+- intrările ferestrelor și ale elementelor mici pornesc de la scara 0,97 și opacitate 0, nu de mai jos;
+- orice buton animat se micșorează la 97% cât e apăsat, în 150 ms (`TAP`);
+- parolă greșită: câmpurile se înroșesc și se scutură o dată (`.field-shake`, 360 ms, doar `transform`), până
+  când utilizatorul scrie din nou;
+- cât se schimbă tema, tranzițiile CSS sunt oprite (clasa `.theme-switching` pusă de `useTheme`);
+- ce se mișcă animă doar `transform` și `opacity`, ca browserul să nu redeseneze pagina la fiecare cadru.
 
 **Locația gropii.** În detaliu, secțiunea „Locație” arată strada, zona și coordonatele, cu „Pe hartă”
 (centrează harta pe groapă) și „Copiază” (adresa și coordonatele, de trimis mai departe). Adresa e salvată în

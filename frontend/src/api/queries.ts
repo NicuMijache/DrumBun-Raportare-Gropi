@@ -65,9 +65,13 @@ export function useCreateReport() {
 
 const ME = ['me']
 
-/** Utilizatorul logat (null = nimeni). Sursa unică de adevăr pentru starea de autentificare. */
+/**
+ * Utilizatorul logat (null = nimeni). Sursa unică de adevăr pentru starea de autentificare.
+ * Îl recitim o dată pe minut: când sesiunea expiră (4 ore de la logare) sau contul e blocat, serverul
+ * răspunde 401, `getMe` întoarce null și aplicația revine singură la logare, chiar dacă nu apeși nimic.
+ */
 export function useMe() {
-  return useQuery({ queryKey: ME, queryFn: api.getMe, staleTime: 5 * 60_000 })
+  return useQuery({ queryKey: ME, queryFn: api.getMe, staleTime: 60_000, refetchInterval: 60_000 })
 }
 
 /** După login / register / profil, punem direct utilizatorul primit în cache. */

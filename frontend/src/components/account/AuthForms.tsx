@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowRight } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { ApiError } from '@/api'
 import { useLogin, useRegister } from '@/api/queries'
 import { errorMessages } from './errors'
 import { CityField, TextField } from './fields'
 import { GoogleButton } from './GoogleButton'
-import { FADE, SNAPPY } from '@/lib/motion'
+import { FADE, SNAPPY, TAP } from '@/lib/motion'
 
 type Tab = 'login' | 'register'
 
@@ -61,23 +62,47 @@ function LoginForm() {
   const login = useLogin()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  /** Câmpurile se scutură o dată după o parolă greșită (clasa `.field-shake` din index.css). */
+  const [shaking, setShaking] = useState(false)
+  // 401 = email sau parolă greșită; câmpurile rămân roșii până când utilizatorul scrie din nou.
+  const wrong = login.error instanceof ApiError && login.error.status === 401
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    login.mutate({ email, password })
+    login.mutate(
+      { email, password },
+      { onError: (err) => setShaking(err instanceof ApiError && err.status === 401) },
+    )
+  }
+
+  // La prima tastă după o eroare, o ștergem (și mesajul, și marginea roșie).
+  const edit = (set: (v: string) => void) => (e: ChangeEvent<HTMLInputElement>) => {
+    set(e.target.value)
+    if (login.isError) login.reset()
   }
 
   return (
     <form onSubmit={submit} className="space-y-3" noValidate={false}>
-      <TextField label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-      <TextField
-        label="Parolă"
-        type="password"
-        autoComplete="current-password"
-        required
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-      />
+      <div className={`space-y-3 ${shaking ? 'field-shake' : ''}`} onAnimationEnd={() => setShaking(false)}>
+        <TextField
+          label="Email"
+          type="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={edit(setEmail)}
+          aria-invalid={wrong || undefined}
+        />
+        <TextField
+          label="Parolă"
+          type="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={edit(setPassword)}
+          aria-invalid={wrong || undefined}
+        />
+      </div>
       <Errors show={login.isError} messages={errorMessages(login.error, 'Nu am putut intra în cont. Încearcă din nou.')} />
       <Submit busy={login.isPending}>Intră în cont</Submit>
     </form>
@@ -152,7 +177,7 @@ export function Submit({ busy, disabled = false, children }: { busy: boolean; di
     <motion.button
       type="submit"
       disabled={busy || disabled}
-      whileTap={{ scale: 0.97 }}
+      whileTap={TAP}
       whileHover={busy || disabled ? undefined : { scale: 1.01 }}
       className="group flex h-12 w-full items-center justify-center gap-2 rounded-full bg-(--accent) font-bold text-(--accent-contrast) shadow-[0_4px_12px_-6px_color-mix(in_srgb,var(--accent)_55%,transparent)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
     >

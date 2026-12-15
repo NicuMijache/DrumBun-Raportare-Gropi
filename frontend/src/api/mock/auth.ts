@@ -1,4 +1,12 @@
-import type { AdminUser, ChangePasswordInput, LoginInput, ProfileInput, RegisterInput, User } from '../types'
+import {
+  SESSION_LIFETIME_HOURS,
+  type AdminUser,
+  type ChangePasswordInput,
+  type LoginInput,
+  type ProfileInput,
+  type RegisterInput,
+  type User,
+} from '../types'
 import { ApiError } from '../shared'
 
 /*
@@ -64,6 +72,8 @@ const STORAGE_KEY = 'mock-auth'
 interface Store {
   users: StoredUser[]
   sessionUserId: string | null
+  /** Momentul logării (ms); sesiunea expiră la SESSION_LIFETIME_HOURS după el, ca pe server. */
+  sessionStartedAt?: number
 }
 
 /** Conturile care există mereu în mock (și în datele salvate înainte să fie adăugate). */
@@ -100,10 +110,23 @@ const publicUser = ({ password, isModerator, isAdmin, locked: _locked, ...u }: S
   isAdmin: isAdmin ?? false,
 })
 
-/** Cel logat; un cont blocat între timp nu mai are sesiune (ca pe server, unde primește 401). */
+/** Ca serverul: sesiunea expiră la 4 ore de la logare, oricât ar fi folosită. */
+const sessionExpired = () => Date.now() - (store.sessionStartedAt ?? 0) >= SESSION_LIFETIME_HOURS * 3_600_000
+
+/**
+ * Cel logat; un cont blocat între timp sau o sesiune expirată nu mai au sesiune
+ * (ca pe server, unde primesc 401).
+ */
 export function currentUserId(): string | null {
   const u = store.users.find((x) => x.id === store.sessionUserId)
-  return u && !u.locked ? u.id : null
+  return u && !u.locked && !sessionExpired() ? u.id : null
+}
+
+/** Pornește o sesiune nouă pentru cont (logare, cont nou, Google). */
+function startSession(id: string) {
+  store.sessionUserId = id
+  store.sessionStartedAt = Date.now()
+  save()
 }
 
 export function requireUserId(): string {
@@ -170,8 +193,7 @@ export const mockAuth = {
     if (!u || u.password === null || u.password !== password) throw new ApiError(401, 'Date de autentificare greșite.')
     // Ca pe server: blocarea se spune doar cui știe parola.
     if (u.locked) throw new ApiError(403, 'Contul a fost blocat.', { AccountLocked: [''] })
-    store.sessionUserId = u.id
-    save()
+    startSession(u.id)
     return publicUser(u)
   },
 
@@ -181,8 +203,7 @@ export const mockAuth = {
     if (Object.keys(errors).length) throw new ApiError(400, 'Date invalide.', errors)
     const u: StoredUser = { ...input, email: input.email.trim(), id: `user-${crypto.randomUUID()}` }
     store.users.push(u)
-    store.sessionUserId = u.id
-    save()
+    startSession(u.id)
     return publicUser(u)
   },
 
@@ -244,8 +265,7 @@ export const mockAuth = {
       u = { ...GOOGLE_USER }
       store.users.push(u)
     }
-    store.sessionUserId = u.id
-    save()
+    startSession(u.id)
     return publicUser(u)
   },
 }

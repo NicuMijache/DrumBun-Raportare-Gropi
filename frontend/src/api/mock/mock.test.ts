@@ -67,6 +67,21 @@ describe('autentificare', () => {
     expect(user.isModerator).toBe(false)
     expect(user).not.toHaveProperty('password')
   })
+
+  it('sesiunea durează 4 ore fixe de la logare, oricât ar fi folosită', async () => {
+    await call(api.login(DEMO))
+    const loggedInAt = Date.now() // după întârzierea simulată a logării
+    vi.setSystemTime(loggedInAt + (4 * 60 - 1) * 60_000) // 3 h 59 min
+    expect(await call(api.getMe())).not.toBeNull()
+    await call(api.getReports(CRAIOVA_LARG)) // folosită: nu se prelungește
+
+    vi.setSystemTime(loggedInAt + 4 * 3_600_000)
+    expect(await call(api.getMe())).toBeNull()
+    await expectError(api.getReports(CRAIOVA_LARG), 401)
+
+    await call(api.login(DEMO)) // o logare nouă pornește alte 4 ore
+    expect(await call(api.getMe())).not.toBeNull()
+  })
 })
 
 describe('confirmări („Am văzut-o și eu”)', () => {
@@ -172,6 +187,7 @@ describe('rapoartele respinse se șterg după 24 h', () => {
     expect(before.some((r) => r.status === 'respins')).toBe(true)
 
     vi.setSystemTime(NOW.getTime() + 25 * 3_600_000) // „peste” 25 de ore
+    await call(api.login(DEMO)) // sesiunea de dinainte a expirat între timp (4 ore)
     const after = await call(api.getMyReports())
     expect(after.some((r) => r.status === 'respins')).toBe(false)
     expect(after.length).toBe(before.length - before.filter((r) => r.status === 'respins').length)

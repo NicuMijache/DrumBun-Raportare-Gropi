@@ -8,8 +8,6 @@ import { SNAPPY } from '@/lib/motion'
 interface Props {
   title: ReactNode
   subtitle?: ReactNode
-  /** Insignă mică deasupra titlului (ex. „● Drum Bun · detecție automată cu AI”). */
-  eyebrow?: ReactNode
   /** Titlu mare, ca pe o pagină de prezentare (folosit la logare). */
   hero?: boolean
   /** Lipsă = fereastră obligatorie (ex. logarea): fără buton de închidere, Esc și click pe fundal nu fac nimic. */
@@ -27,7 +25,7 @@ interface Props {
   Performanță: blur-ul are o rază FIXĂ; animăm doar opacitatea stratului (ieftin, pe GPU).
   A anima raza blur-ului ar recalcula filtrul la fiecare cadru, peste toată harta.
 */
-export function Modal({ title, subtitle, eyebrow, hero = false, onClose, children }: Props) {
+export function Modal({ title, subtitle, hero = false, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -54,24 +52,18 @@ export function Modal({ title, subtitle, eyebrow, hero = false, onClose, childre
       aria-labelledby={titleId}
       className="fixed inset-0 m-0 grid size-full max-h-none max-w-none place-items-center overflow-y-auto bg-transparent p-4 text-(--text) backdrop:bg-transparent"
     >
-      {/* Fundal: blur fix + voal; click pe el închide fereastra */}
-      <Backdrop onClick={onClose} />
+      {/* Fundal: blur fix + voal (la logare: blur doar pe margini); click pe el închide fereastra */}
+      <Backdrop onClick={onClose} edges={hero} />
 
       <motion.div
         className={`glass relative w-full rounded-(--radius) ${hero ? 'max-w-[460px] p-8' : 'max-w-[420px] p-6'}`}
-        initial={{ opacity: 0, scale: 0.94, y: 16 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 8 }}
+        initial={{ opacity: 0, scale: 0.97 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.97 }}
         transition={SNAPPY}
       >
         <div className="mb-5 flex items-start justify-between gap-2">
           <div>
-            {eyebrow && (
-              <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-(--field-border) px-3 py-1 text-xs font-semibold text-(--text-muted)">
-                <span className="size-1.5 rounded-full bg-(--accent)" aria-hidden />
-                {eyebrow}
-              </p>
-            )}
             <h2
               id={titleId}
               className={hero ? 'text-[40px] leading-[1.02] font-bold tracking-[-0.035em]' : 'text-xl font-bold tracking-tight'}

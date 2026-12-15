@@ -1,6 +1,6 @@
 import type { StyleSpecification } from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
-import { applyPalette } from './mapStyle'
+import { applyPalette, withoutLabels } from './mapStyle'
 
 // Un stil mic, cu aceleași nume de straturi ca stilurile OpenFreeMap (schema OpenMapTiles).
 const base = (): StyleSpecification => ({
@@ -49,6 +49,25 @@ describe('applyPalette (stilul „Monocrom + portocaliu”)', () => {
   it('nu modifică stilul primit (lucrează pe o copie)', () => {
     const original = base()
     applyPalette(original, 'dark')
+    expect(original).toEqual(base())
+  })
+})
+
+describe('withoutLabels (fundalul ferestrei de logare)', () => {
+  const visibility = (style: StyleSpecification, id: string) =>
+    (style.layers.find((l) => l.id === id) as { layout?: Record<string, unknown> }).layout?.visibility
+
+  it('ascunde doar textele (straturile „symbol”), restul hărții rămâne la fel', () => {
+    const style = withoutLabels(base())
+    expect(visibility(style, 'place_city')).toBe('none')
+    expect(visibility(style, 'highway-shield-non-us')).toBe('none')
+    expect(visibility(style, 'highway_minor')).toBeUndefined()
+    expect(style.layers.map((l) => l.id)).toEqual(base().layers.map((l) => l.id))
+  })
+
+  it('nu modifică stilul primit', () => {
+    const original = base()
+    withoutLabels(original)
     expect(original).toEqual(base())
   })
 })

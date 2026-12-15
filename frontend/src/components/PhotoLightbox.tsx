@@ -46,9 +46,9 @@ export function PhotoLightbox({ report, onClose }: Props) {
 
       <motion.figure
         className="relative flex max-h-full max-w-5xl flex-col items-center gap-3"
-        initial={{ opacity: 0, scale: 0.94 }}
+        initial={{ opacity: 0, scale: 0.97 }}
         animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.96 }}
+        exit={{ opacity: 0, scale: 0.97 }}
         transition={SNAPPY}
       >
         {/* Poza întreagă (object-contain), cât încape pe ecran; click pe ea închide */}

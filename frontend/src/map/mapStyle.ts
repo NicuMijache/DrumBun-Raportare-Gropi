@@ -134,3 +134,16 @@ export function applyPalette(style: StyleSpecification, theme: Theme): StyleSpec
     }),
   }
 }
+
+/**
+ * Același stil, fără texte pe hartă (numele străzilor, cartierelor, numerele drumurilor): straturile
+ * de tip „symbol” devin invizibile. Folosit în spatele ferestrei de logare, ca fundalul să rămână liniștit.
+ */
+export function withoutLabels(style: StyleSpecification): StyleSpecification {
+  return {
+    ...style,
+    layers: style.layers.map((layer) =>
+      layer.type === 'symbol' ? ({ ...layer, layout: { ...layer.layout, visibility: 'none' } } as LayerSpecification) : layer,
+    ),
+  }
+}

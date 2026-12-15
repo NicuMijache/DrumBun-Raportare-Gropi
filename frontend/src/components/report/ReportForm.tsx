@@ -7,7 +7,7 @@ import type { PreparedPhoto } from '@/lib/image'
 import type { Report } from '@/api/types'
 import { DuplicateCard } from './DuplicateCard'
 import { PhotoPicker } from './PhotoPicker'
-import { FADE, SMOOTH, SNAPPY } from '@/lib/motion'
+import { FADE, SMOOTH, SNAPPY, TAP } from '@/lib/motion'
 
 const MAX_DESCRIPTION = 500
 /** Peste această distanță între GPS-ul pozei și pin, afișăm o atenționare (nu blocăm). */
@@ -198,7 +198,7 @@ export function ReportForm(props: Props) {
             </div>
             <motion.button
               type="submit"
-              whileTap={{ scale: 0.97 }}
+              whileTap={TAP}
               className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-(--accent) font-bold text-(--accent-contrast) shadow-[0_4px_12px_-6px_color-mix(in_srgb,var(--accent)_55%,transparent)]"
             >
               Trimite raportul <ArrowRight className="size-4" aria-hidden />
@@ -304,7 +304,7 @@ function NextButton({
         type="button"
         onClick={onClick}
         disabled={disabled}
-        whileTap={disabled ? undefined : { scale: 0.97 }}
+        whileTap={disabled ? undefined : TAP}
         className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-(--text) font-bold text-(--bg) transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
       >
         {children} <ArrowRight className="size-4" aria-hidden />
