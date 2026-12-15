@@ -30,11 +30,6 @@ runs/
 # --- Set de date: poze de test (mari, și drepturile asupra lor trebuie verificate) ---
 gropi_test/
 
-# --- Fișierele de lucru ale asistentului (Claude Code) și notele de predare: rămân doar local ---
-CLAUDE.md
-.claude/
-docs/HANDOFF-*.md
-
 # --- Documente pentru facultate (se predau separat, nu fac parte din cod) ---
 *.pdf
 
