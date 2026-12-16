@@ -109,12 +109,12 @@ const ADDRESSES: [street: string | null, area: string][] = [
 ]
 
 /**
- * Scorul detectorului, coerent cu statusul (aceleași praguri ca decizia automată, 0,40 și 0,75):
- * respinse sub 0,40, „în verificare” (trimise la moderator) între 0,40 și 0,75, restul peste 0,75.
+ * Scorul detectorului, coerent cu statusul (aceleași praguri ca decizia automată, 0,20 și 0,75):
+ * respinse sub 0,20, „în verificare” (trimise la moderator) între 0,20 și 0,75, restul peste 0,75.
  */
 function confidenceFor(status: ReportStatus, r: number): number {
-  if (status === 'respins') return 0.1 + r * 0.29
-  if (status === 'in_verificare') return 0.4 + r * 0.34
+  if (status === 'respins') return 0.02 + r * 0.17
+  if (status === 'in_verificare') return 0.2 + r * 0.54
   return 0.75 + r * 0.24
 }
 

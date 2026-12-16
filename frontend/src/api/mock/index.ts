@@ -107,7 +107,7 @@ const inBBox = (r: StoredReport, [minLng, minLat, maxLng, maxLat]: BBox) =>
 // poată vedea animația de publicare. Pentru celelalte rezultate: VITE_MOCK_SCORE=0.5
 // (moderator) sau 0.1 (respins).
 const APPROVE_AT = 0.75
-const REJECT_BELOW = 0.4
+const REJECT_BELOW = 0.2
 const FIXED_SCORE = Number.parseFloat(import.meta.env.VITE_MOCK_SCORE ?? '')
 const approvedScore = () => 0.8 + Math.random() * 0.17
 

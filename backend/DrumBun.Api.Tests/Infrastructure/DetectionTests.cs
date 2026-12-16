@@ -11,8 +11,8 @@ public sealed class DetectionTests
     [InlineData(1.0, ReportStatus.Verified)]
     [InlineData(0.75, ReportStatus.Verified)] // pragul de aprobare e inclus (≥)
     [InlineData(0.7499, ReportStatus.Pending)]
-    [InlineData(0.40, ReportStatus.Pending)] // pragul de respingere: sub 0,40, deci 0,40 merge la moderator
-    [InlineData(0.3999, ReportStatus.Rejected)]
+    [InlineData(0.20, ReportStatus.Pending)] // pragul de respingere: sub 0,20, deci 0,20 merge la moderator
+    [InlineData(0.1999, ReportStatus.Rejected)]
     [InlineData(0.0, ReportStatus.Rejected)]
     public void Decides_like_the_mock(double confidence, ReportStatus expected) =>
         Assert.Equal(expected, new DetectionOptions().Decide(confidence));

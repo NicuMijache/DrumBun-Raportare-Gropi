@@ -73,7 +73,7 @@ Ce se întâmplă când apeși „Trimite raportul”:
 1. **Verificăm poza:** e chiar o poză (JPEG/PNG/WebP, după conținut, nu după nume) și are maximum 5 MB.
 2. **Degustătorul** dă o notă între 0 și 1:
    - **0,75 sau mai mult** → *verificat* (apare direct pe hartă);
-   - **sub 0,40** → *respins*;
+   - **sub 0,20** → *respins*;
    - **între ele** → *în verificare* (decide moderatorul).
 3. **Vecinul** (Nominatim) ne spune strada. Dacă nu răspunde în 5 secunde, raportul se face oricum, fără adresă.
 4. **Poza** se salvează pe disc, iar raportul în bază. Dacă baza dă eroare, ștergem și poza, ca să nu rămână

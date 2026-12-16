@@ -158,8 +158,8 @@ public static class DemoReports
 
     private static double ConfidenceFor(ReportStatus status, double r) => status switch
     {
-        ReportStatus.Rejected => 0.1 + r * 0.29,
-        ReportStatus.Pending => 0.4 + r * 0.34,
+        ReportStatus.Rejected => 0.02 + r * 0.17,
+        ReportStatus.Pending => 0.2 + r * 0.54,
         _ => 0.75 + r * 0.24,
     };
 
