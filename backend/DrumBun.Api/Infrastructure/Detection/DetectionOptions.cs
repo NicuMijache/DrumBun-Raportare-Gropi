@@ -4,14 +4,15 @@ namespace DrumBun.Api.Infrastructure.Detection;
 
 /// <summary>
 /// Pragurile deciziei automate (secțiunea „Detection” din appsettings.json), aceleași ca în mock:
-/// scor ≥ 0,75 → verificat; 0,40 ≤ scor &lt; 0,75 → în verificare (la moderator); scor &lt; 0,40 → respins.
+/// scor ≥ 0,75 → verificat; 0,20 ≤ scor &lt; 0,75 → în verificare (la moderator); scor &lt; 0,20 → respins.
+/// Pragul de respingere e jos intenționat: o groapă reală respinsă se șterge singură după 24 h (testul modelului v2).
 /// </summary>
 public sealed class DetectionOptions
 {
     public const string Section = "Detection";
 
     public double ApproveAt { get; set; } = 0.75;
-    public double RejectBelow { get; set; } = 0.40;
+    public double RejectBelow { get; set; } = 0.20;
 
     /// <summary>
     /// Doar pentru detectorul fals: un scor fix (ex. 0,5 → la moderator, 0,1 → respins), ca să se vadă și celelalte

@@ -79,7 +79,7 @@ Pentru a lucra iar doar cu datele false: `VITE_USE_MOCK=true` și `VITE_GEOCODER
   `/api/photos/{guid}.jpg`. Folderul se schimbă din `appsettings.json` → `Photos:Folder`.
 - **Detectorul** e deocamdată unul fals: aprobă orice poză, ca mock-ul. Pentru celelalte rezultate, în
   `appsettings.json` → `Detection:FakeScore`: `0.5` (merge la moderator) sau `0.1` (respins); `null` = aprobă.
-  Pragurile deciziei: `Detection:ApproveAt` (0.75) și `Detection:RejectBelow` (0.40).
+  Pragurile deciziei: `Detection:ApproveAt` (0.75) și `Detection:RejectBelow` (0.20).
 - **Adresa** vine de la Nominatim (OpenStreetMap), cu cache și cel mult o cerere pe secundă; fără internet,
   raportul se creează fără adresă. Testele nu ies pe internet (folosesc înlocuitori, vezi `TestDoubles.cs`).
 - Un raport de test se șterge (cu istoricul și confirmările lui) din baza `drumbun`:

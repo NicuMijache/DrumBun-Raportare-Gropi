@@ -3,8 +3,8 @@
 > Numele aplicației: **Drum Bun** (repository `drum-bun`). Prima versiune rulează pentru Craiova.
 
 > **Document viu.** Se actualizează la fiecare schimbare care atinge backend-ul: contract API,
-> reguli de business, model de date, autentificare. Ultima actualizare: **2026-12-15**
-> (sesiunea durează 4 ore fixe de la logare, fără prelungire; panoul de administrare: rolul `Admin`, `User.isAdmin`, `/api/admin/users` cu rolul Moderator și blocarea conturilor,
+> reguli de business, model de date, autentificare. Ultima actualizare: **2026-12-16**
+> (pragul de respingere coborât de la 0,40 la 0,20, după testul detectorului v2; anterior, 2026-12-15: sesiunea durează 4 ore fixe de la logare, fără prelungire; panoul de administrare: rolul `Admin`, `User.isAdmin`, `/api/admin/users` cu rolul Moderator și blocarea conturilor,
 > `403 AccountLocked` la logare, sesiunea verificată la fiecare cerere; anterior, 2026-12-04: crearea raportului: `POST /api/reports` cu poza, detectorul fals, pragurile în configurare, adresa prin
 > Nominatim cu cache; codurile `PhotoRequired`, `PhotoTooLarge`, `UnsupportedPhotoType`; confirmările, cu 404 pentru
 > respinsul altcuiva, aplicat și în mock; moderarea, cu codul `400 InvalidStatus` și 409 la doi moderatori simultan;
@@ -97,8 +97,8 @@ in_verificare → verificat → in_reparatie → reparat
 - Fiecare schimbare de status se salvează cu data (`statusHistory`).
 - La `POST /api/reports`, serverul cere scorul de la ml-service și decide:
   - `confidence ≥ 0.75` → **`verificat`** (aprobat automat);
-  - `0.40 ≤ confidence < 0.75` → **`in_verificare`** (merge la moderator);
-  - `confidence < 0.40` → **`respins`**.
+  - `0.20 ≤ confidence < 0.75` → **`in_verificare`** (merge la moderator);
+  - `confidence < 0.20` → **`respins`**.
   Pragurile sunt cele din mock (`APPROVE_AT`, `REJECT_BELOW`); pe server stau în `appsettings.json`, secțiunea
   `Detection` (`ApproveAt`, `RejectBelow`), verificate la pornire (0 ≤ `RejectBelow` ≤ `ApproveAt` ≤ 1).
 - Rapoartele `respins` nu apar pe hartă (doar în „Rapoartele mele” și la moderator).
@@ -429,6 +429,7 @@ Interogări PostGIS utile:
 | 2026-12-06 | Sesiunea durează 4 ore fixe de la logare (cerut de autor; înainte: 14 zile, prelungite cât e folosită); frontend-ul verifică `/api/auth/me` o dată pe minut și revine singur la logare; mock-ul expiră la fel |
 | 2026-12-06 | Sesiunea verificată în bază la fiecare cerere (`ValidationInterval = 0`, fără reemiterea cookie-ului): rolurile și blocarea contează imediat; în frontend, orice 401 în timpul lucrului întoarce la logare, iar erorile 4xx nu se mai reîncearcă |
 | 2026-12-06 | Intro 3D doar în frontend (fără schimbări de API): Craiova cu clădiri ridicate se rotește în spatele logării, iar după logare camera aterizează în harta plată; doar MapLibre, fără biblioteci noi |
+| 2026-12-16 | Pragul de respingere coborât de la 0,40 la 0,20 (aprobarea rămâne 0,75), după testul modelului YOLO v2 (clasele groapă / capac / con) pe 44 de poze cu gropi și 30 fără: la 0,40 respingea automat 10 gropi reale, la 0,20 doar 7, cu 6 din 30 poze fără groapă trimise la moderator. O groapă reală respinsă se șterge singură în 24 h, deci respingerea trebuie să fie sigură. Mock-ul (`REJECT_BELOW`), datele demo și testele, aliniate |
 | 2026-12-15 | Clădirile 3D scoase; rămâne orașul din unghi, rotindu-se, fără texte, cu blur doar pe margini. Ecran de pornire cu pinul portocaliu care pulsează. Locația se cere la fiecare logare și se uită la deconectare, când camera revine deasupra orașului. Doar frontend, fără schimbări de API |
 | 2026-12-04 | Lustruire frontend ↔ backend: nota moderatorului afișată autorului în detaliul raportului (`ReportDetail.tsx`, ca în Dashboard); la deconectare se golește tot cache-ul frontend-ului (rapoartele au `isMine` / `confirmedByMe` / nota calculate pentru cel logat), iar harta nelogată nu mai arată gropile sesiunii anterioare |
 | 2026-12-04 | Frontend-ul legat de backend (`VITE_USE_MOCK=false`), parcurs complet în browser fără nepotriviri; `GET /api/geocode/reverse` (cere login, forma Nominatim, același cache ca la creare) pentru pinul din formular |
@@ -443,7 +444,7 @@ Interogări PostGIS utile:
 - [x] Endpoint-urile din secțiunea 5, cu `[Authorize]`, cu aceleași coduri de eroare (fără login Google).
 - [ ] Login Google (extern) + redirect înapoi la frontend.
 - [x] Upload poză (stocare locală, servită la `/api/photos/...`), validare tip (JPEG / PNG / WebP) și mărime (max. 5 MB).
-- [ ] Client HTTP către ml-service (`YoloDetector`); [x] praguri 0,75 / 0,40 din configurare.
+- [ ] Client HTTP către ml-service (`YoloDetector`); [x] praguri 0,75 / 0,20 din configurare.
 - [x] Tabelele de status și confirmări; `confirmedByMe` / `isMine` calculate per utilizator.
 - [x] Geocodare cu cache la `POST /api/reports` pentru `address` și endpoint-ul proxy pentru pinul din frontend.
 - [x] Frontend-ul legat de backend și verificat în browser (logare, hartă, raportare, confirmare, „Rapoartele mele”,

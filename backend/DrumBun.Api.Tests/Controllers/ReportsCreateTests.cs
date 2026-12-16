@@ -165,7 +165,7 @@ public sealed class ReportsCreateTests(DrumBunFactory factory) : IAsyncLifetime
     public void The_thresholds_come_from_appsettings()
     {
         var options = factory.Services.GetRequiredService<IOptions<DetectionOptions>>().Value;
-        Assert.Equal((0.75, 0.40), (options.ApproveAt, options.RejectBelow));
+        Assert.Equal((0.75, 0.20), (options.ApproveAt, options.RejectBelow));
     }
 
     [Fact]
