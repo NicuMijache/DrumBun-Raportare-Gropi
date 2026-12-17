@@ -64,9 +64,10 @@ public class Report
     /// Un raport nou. Pornește mereu „în verificare”; dacă detectorul a decis deja (aprobat sau respins),
     /// a doua intrare din istoric e decizia lui, la același moment (ca în mock).
     /// </summary>
+    /// <param name="note">Nota automată a primei intrări (ex. de ce detectorul n-a dat scor); null = fără notă.</param>
     public static Report Create(
         string authorId, double lat, double lng, string? description, string photoUrl,
-        double? confidence, ReportStatus initialStatus, Address? address, DateTime now)
+        double? confidence, ReportStatus initialStatus, Address? address, DateTime now, string? note = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(authorId);
         ArgumentException.ThrowIfNullOrWhiteSpace(photoUrl);
@@ -91,7 +92,7 @@ public class Report
             Confidence = confidence,
             CreatedAt = now,
         };
-        report._statusHistory.Add(new ReportStatusChange(ReportStatus.Pending, now, note: null, changedById: null));
+        report._statusHistory.Add(new ReportStatusChange(ReportStatus.Pending, now, note, changedById: null));
         if (initialStatus != ReportStatus.Pending)
             report._statusHistory.Add(new ReportStatusChange(initialStatus, now, note: null, changedById: null));
         return report;

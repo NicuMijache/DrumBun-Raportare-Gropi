@@ -38,7 +38,7 @@ npm run dev                  # http://localhost:5173
 | `VITE_USE_MOCK`            | `true`                   | `true` = date false în browser, fără backend; `false` = backend-ul .NET real           |
 | `VITE_API_URL`             | gol (același domeniu)    | adresa API-ului; gol în dezvoltare, pentru că `/api` trece prin proxy-ul Vite          |
 | `BACKEND_URL`              | `http://localhost:5000`  | unde rulează backend-ul .NET în dezvoltare (ținta proxy-ului)                          |
-| `VITE_MOCK_SCORE`          | gol (aprobă orice)       | doar mock: scor fix al detectorului (`0.9` aprobat, `0.5` moderator, `0.1` respins)    |
+| `VITE_MOCK_SCORE`          | gol (aprobă orice)       | doar mock: scor fix (`0.9` aprobat, `0.5` moderator, `0.1` respins, `fara` detector oprit) |
 | `VITE_MAP_STYLE_URL`       | OpenFreeMap Positron     | stilul de bază al hărții în tema luminoasă (se recolorează; schema OpenMapTiles)        |
 | `VITE_MAP_STYLE_URL_DARK`  | OpenFreeMap Dark         | stilul hărții în tema întunecată                                                       |
 | `VITE_GEOCODER_URL`        | Nominatim (OSM)          | geocodarea inversă (strada de sub pin); cu backend-ul: `/api/geocode` (cache comun)    |
@@ -47,9 +47,10 @@ npm run dev                  # http://localhost:5173
 un cetățean și un moderator.
 „Continuă cu Google” loghează în mock un cont de test fără localitate, ca să se vadă completarea profilului.
 
-**Ce scor dă mock-ul?** Cât nu există detectorul real, orice poză e aprobată (scor între 80% și 97%),
+**Ce scor dă mock-ul?** Mock-ul nu are modelul YOLO, deci orice poză e aprobată (scor între 80% și 97%),
 ca să se vadă animația de publicare. Ca să testezi celelalte rezultate, setează `VITE_MOCK_SCORE=0.5`
-(trimis la moderator) sau `VITE_MOCK_SCORE=0.1` (respins).
+(trimis la moderator), `VITE_MOCK_SCORE=0.1` (respins) sau `VITE_MOCK_SCORE=fara` (detectorul oprit:
+raportul merge la moderator fără scor, iar motivul apare în istoric, ca la backend).
 
 ### Teste
 

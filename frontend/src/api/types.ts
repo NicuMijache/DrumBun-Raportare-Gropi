@@ -7,7 +7,10 @@ export type ReportStatus = 'in_verificare' | 'verificat' | 'in_reparatie' | 'rep
 export interface StatusChange {
   status: ReportStatus
   at: string // ISO 8601
-  /** Nota moderatorului la schimbarea statusului (opțională, max. 300 de caractere). */
+  /**
+   * Nota moderatorului la schimbarea statusului (opțională, max. 300 de caractere), sau nota automată
+   * a serverului când detectorul n-a dat scor (de ce raportul a ajuns la moderator).
+   */
   note?: string | null
 }
 

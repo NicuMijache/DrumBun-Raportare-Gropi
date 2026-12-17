@@ -77,9 +77,12 @@ Pentru a lucra iar doar cu datele false: `VITE_USE_MOCK=true` și `VITE_GEOCODER
 
 - **Pozele** se salvează în `DrumBun.Api/photos/` (ignorat de Git) și se servesc, doar cu login, la
   `/api/photos/{guid}.jpg`. Folderul se schimbă din `appsettings.json` → `Photos:Folder`.
-- **Detectorul** e deocamdată unul fals: aprobă orice poză, ca mock-ul. Pentru celelalte rezultate, în
-  `appsettings.json` → `Detection:FakeScore`: `0.5` (merge la moderator) sau `0.1` (respins); `null` = aprobă.
+- **Detectorul** e modelul YOLO din `ml-service` (pornire: `ml-service/README.md`), la adresa din
+  `appsettings.json` → `Detection:MlServiceUrl` (`http://localhost:8001`). Dacă ml-service e oprit sau nu răspunde
+  în `Detection:TimeoutSeconds` (10 s), raportul merge la moderator fără scor, cu motivul scris în istoric.
   Pragurile deciziei: `Detection:ApproveAt` (0.75) și `Detection:RejectBelow` (0.20).
+- **Fără model:** cu `Detection:MlServiceUrl` gol (`""`), backend-ul folosește detectorul fals, care aprobă orice
+  poză, ca mock-ul; `Detection:FakeScore`: `0.5` (merge la moderator) sau `0.1` (respins); `null` = aprobă.
 - **Adresa** vine de la Nominatim (OpenStreetMap), cu cache și cel mult o cerere pe secundă; fără internet,
   raportul se creează fără adresă. Testele nu ies pe internet (folosesc înlocuitori, vezi `TestDoubles.cs`).
 - Un raport de test se șterge (cu istoricul și confirmările lui) din baza `drumbun`:

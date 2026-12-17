@@ -103,11 +103,14 @@ const inBBox = (r: StoredReport, [minLng, minLat, maxLng, maxLat]: BBox) =>
   r.lng >= minLng && r.lng <= maxLng && r.lat >= minLat && r.lat <= maxLat
 
 // Pragurile cu care simulăm decizia backend-ului pe baza scorului YOLO.
-// Cât nu există detectorul, mock-ul APROBĂ ORICE POZĂ (scor între 0,80 și 0,97), ca să se
+// Mock-ul nu are modelul, deci APROBĂ ORICE POZĂ (scor între 0,80 și 0,97), ca să se
 // poată vedea animația de publicare. Pentru celelalte rezultate: VITE_MOCK_SCORE=0.5
-// (moderator) sau 0.1 (respins).
+// (moderator), 0.1 (respins) sau fara (ml-service oprit: la moderator, fără scor, cu motivul în istoric).
 const APPROVE_AT = 0.75
 const REJECT_BELOW = 0.2
+const DETECTOR_DOWN = import.meta.env.VITE_MOCK_SCORE === 'fara'
+const DETECTOR_DOWN_NOTE =
+  'Detectorul automat nu poate fi contactat (ml-service e oprit). Raportul a fost trimis la moderator fără scor.'
 const FIXED_SCORE = Number.parseFloat(import.meta.env.VITE_MOCK_SCORE ?? '')
 const approvedScore = () => 0.8 + Math.random() * 0.17
 
@@ -200,9 +203,16 @@ export const mockApi: Api = {
   async createReport(input: CreateReportInput) {
     await delay()
     const userId = requireUserId()
-    const confidence = Number.isFinite(FIXED_SCORE) ? FIXED_SCORE : approvedScore()
+    const confidence = DETECTOR_DOWN ? null : Number.isFinite(FIXED_SCORE) ? FIXED_SCORE : approvedScore()
+    // Ca serverul: fără scor, raportul merge la moderator.
     const status: ReportStatus =
-      confidence >= APPROVE_AT ? 'verificat' : confidence < REJECT_BELOW ? 'respins' : 'in_verificare'
+      confidence === null
+        ? 'in_verificare'
+        : confidence >= APPROVE_AT
+          ? 'verificat'
+          : confidence < REJECT_BELOW
+            ? 'respins'
+            : 'in_verificare'
     const now = new Date().toISOString()
     // Ca serverul: adresa se află o singură dată, la creare, și se păstrează în raport.
     const address = await reverseGeocode(input.lat, input.lng).catch(() => null)
@@ -218,7 +228,7 @@ export const mockApi: Api = {
       createdAt: now,
       statusHistory:
         status === 'in_verificare'
-          ? [{ status, at: now }]
+          ? [{ status, at: now, note: DETECTOR_DOWN ? DETECTOR_DOWN_NOTE : null }]
           : [{ status: 'in_verificare', at: now }, { status, at: now }],
     }
     reports.push(report)

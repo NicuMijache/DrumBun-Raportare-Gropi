@@ -24,7 +24,7 @@ from ultralytics import YOLO
 MODEL_PATH = Path(os.environ.get("MODEL_PATH", Path(__file__).resolve().parent.parent / "best_v2.pt"))
 CLASA_GROAPA = "groapa"
 CONF_MINIM = 0.05      # casetele sub 5 % sunt ignorate (aceeași valoare ca la test)
-MARIME_MAXIMA = 10 * 1024 * 1024  # 10 MB, ca limita pozei din backend
+MARIME_MAXIMA = 10 * 1024 * 1024  # 10 MB: peste limita de 5 MB a backend-ului, deci orice poză acceptată acolo trece
 
 if not MODEL_PATH.is_file():
     raise SystemExit(f"Nu găsesc modelul: {MODEL_PATH}. Pune best_v2.pt acolo sau setează MODEL_PATH.")

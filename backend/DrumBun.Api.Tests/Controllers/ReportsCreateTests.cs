@@ -37,6 +37,8 @@ public sealed class ReportsCreateTests(DrumBunFactory factory) : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
+        factory.Detector.Problem = null; // detectorul e comun pentru toate testele
+
         // Rapoartele create aici aparțin conturilor noi; le ștergem, ca numărătorile din celelalte teste să rămână.
         using (var scope = factory.Services.CreateScope())
         {
@@ -159,6 +161,24 @@ public sealed class ReportsCreateTests(DrumBunFactory factory) : IAsyncLifetime
         Assert.DoesNotContain(report.Id.ToString(), map);
         var mine = await client.GetFromJsonAsync<List<ReportDto>>("/api/reports/mine", TestJson.Options);
         Assert.Contains(mine!, r => r.Id == report.Id);
+    }
+
+    [Fact]
+    public async Task When_the_detector_fails_the_report_goes_to_the_moderator_without_a_score_and_says_why()
+    {
+        var client = await NewCitizenAsync();
+        factory.Detector.Problem = "Detectorul automat nu poate fi contactat (ml-service e oprit).";
+
+        var report = await CreatedAsync(await client.PostAsync("/api/reports", Form(PhotoRulesTests.Jpeg)));
+
+        Assert.Equal(ReportStatus.Pending, report.Status);
+        Assert.Null(report.Confidence);
+        var entry = Assert.Single(report.StatusHistory);
+        Assert.Equal(
+            "Detectorul automat nu poate fi contactat (ml-service e oprit). Raportul a fost trimis la moderator fără scor.",
+            entry.Note);
+        var map = await client.GetStringAsync("/api/reports?bbox=23.79,44.31,23.80,44.33");
+        Assert.Contains(report.Id.ToString(), map);
     }
 
     [Fact]
