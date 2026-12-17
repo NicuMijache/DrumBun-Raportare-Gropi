@@ -7,16 +7,20 @@ namespace DrumBun.Api.Tests;
 // Înlocuitori pentru serviciile externe în testele de integrare: scorul și adresa le alege testul, iar testele
 // nu ies niciodată pe internet (Nominatim). Funcționează pentru că API-ul depinde doar de interfețe.
 
-/// <summary>Detector cu scorul ales de test; numără apelurile.</summary>
+/// <summary>Detector cu scorul ales de test (sau o problemă: „ml-service e oprit”); numără apelurile.</summary>
 public sealed class StubDetector : IDetector
 {
     public double Score { get; set; } = 0.9;
+
+    /// <summary>Dacă e setată, detectorul nu dă scor, ci această problemă (ca YoloDetector când ml-service pică).</summary>
+    public string? Problem { get; set; }
+
     public int Calls { get; private set; }
 
-    public Task<double> ScoreAsync(ReadOnlyMemory<byte> photo, CancellationToken ct)
+    public Task<DetectionResult> ScoreAsync(ReadOnlyMemory<byte> photo, CancellationToken ct)
     {
         Calls++;
-        return Task.FromResult(Score);
+        return Task.FromResult(Problem is null ? DetectionResult.Scored(Score) : DetectionResult.Failed(Problem));
     }
 }
 

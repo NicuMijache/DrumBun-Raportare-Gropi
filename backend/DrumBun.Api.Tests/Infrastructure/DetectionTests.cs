@@ -17,6 +17,18 @@ public sealed class DetectionTests
     public void Decides_like_the_mock(double confidence, ReportStatus expected) =>
         Assert.Equal(expected, new DetectionOptions().Decide(confidence));
 
+    [Fact]
+    public void Without_a_score_the_report_goes_to_the_moderator() =>
+        Assert.Equal(ReportStatus.Pending, new DetectionOptions().Decide(null));
+
+    [Theory]
+    [InlineData(null, 10, true)] // fără ml-service: detectorul fals
+    [InlineData("http://localhost:8001", 10, true)]
+    [InlineData("localhost:8001", 10, false)] // fără http://, nu e o adresă completă
+    [InlineData("http://localhost:8001", 0, false)]
+    public void Validates_the_ml_service_settings(string? url, double timeoutSeconds, bool valid) =>
+        Assert.Equal(valid, new DetectionOptions { MlServiceUrl = url, TimeoutSeconds = timeoutSeconds }.IsValid());
+
     [Theory]
     [InlineData(0.75, 0.40, null, true)]
     [InlineData(0.5, 0.5, 0.0, true)]
@@ -33,8 +45,8 @@ public sealed class DetectionTests
         var detector = new FakeDetector(Options.Create(new DetectionOptions()));
         for (var i = 0; i < 100; i++)
         {
-            var score = await detector.ScoreAsync(ReadOnlyMemory<byte>.Empty, CancellationToken.None);
-            Assert.InRange(score, 0.8, 0.97);
+            var result = await detector.ScoreAsync(ReadOnlyMemory<byte>.Empty, CancellationToken.None);
+            Assert.InRange(result.Score!.Value, 0.8, 0.97);
         }
     }
 
@@ -42,6 +54,6 @@ public sealed class DetectionTests
     public async Task Fake_detector_uses_the_fixed_score_when_configured()
     {
         var detector = new FakeDetector(Options.Create(new DetectionOptions { FakeScore = 0.5 }));
-        Assert.Equal(0.5, await detector.ScoreAsync(ReadOnlyMemory<byte>.Empty, CancellationToken.None));
+        Assert.Equal(DetectionResult.Scored(0.5), await detector.ScoreAsync(ReadOnlyMemory<byte>.Empty, CancellationToken.None));
     }
 }

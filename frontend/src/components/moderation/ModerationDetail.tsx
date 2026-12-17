@@ -114,7 +114,8 @@ function PriorityBreakdown({ report }: { report: ModerationReport }) {
   const parts = [
     {
       label: 'Încrederea detectorului',
-      value: `${Math.round(confidence * 100)}%`,
+      // Fără scor = detectorul n-a răspuns (motivul e în istoric); contează 0 puncte.
+      value: report.confidence === null ? 'fără scor' : `${Math.round(confidence * 100)}%`,
       share: confidence,
       pts: PRIORITY_WEIGHTS.confidence * confidence,
     },

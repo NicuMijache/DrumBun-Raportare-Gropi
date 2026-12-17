@@ -17,11 +17,26 @@ public static class ReportInfrastructureSetup
         services.AddOptions<PhotoStorageOptions>().Bind(config.GetSection(PhotoStorageOptions.Section));
         services.AddSingleton<IPhotoStorage, LocalPhotoStorage>();
 
-        // Detectorul: deocamdată cel fals; pragurile, verificate la pornire (o greșeală în appsettings oprește aplicația).
+        // Detectorul: YOLO prin ml-service dacă Detection:MlServiceUrl e completat, altfel cel fals. Setările se
+        // verifică la pornire (o greșeală în appsettings oprește aplicația).
         services.AddOptions<DetectionOptions>().Bind(config.GetSection(DetectionOptions.Section))
-            .Validate(o => o.IsValid(), "Detection: pragurile trebuie să fie între 0 și 1, cu RejectBelow ≤ ApproveAt.")
+            .Validate(o => o.IsValid(),
+                "Detection: pragurile între 0 și 1 (RejectBelow ≤ ApproveAt), TimeoutSeconds > 0, MlServiceUrl o adresă validă.")
             .ValidateOnStart();
-        services.AddSingleton<IDetector, FakeDetector>();
+        var detection = config.GetSection(DetectionOptions.Section).Get<DetectionOptions>() ?? new DetectionOptions();
+        if (detection.UsesMlService)
+        {
+            services.AddHttpClient(YoloDetector.HttpClientName, (sp, client) =>
+            {
+                var options = sp.GetRequiredService<IOptions<DetectionOptions>>().Value;
+                client.BaseAddress = new Uri(options.MlServiceUrl!.TrimEnd('/') + "/");
+            });
+            services.AddSingleton<IDetector, YoloDetector>();
+        }
+        else
+        {
+            services.AddSingleton<IDetector, FakeDetector>();
+        }
 
         // Geocodarea: Nominatim, învelit în cache (decorator). Singleton: limita de o cerere pe secundă și
         // cache-ul sunt comune pentru toate cererile serverului.

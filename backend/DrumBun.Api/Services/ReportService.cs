@@ -28,9 +28,11 @@ public sealed class ReportService(
         var point = GeoPoint.From(input.Lat, input.Lng);
         var description = Report.NormalizeDescription(input.Description);
 
-        // 2. Decizia automată după scorul detectorului (pragurile din configurare).
-        var confidence = await detector.ScoreAsync(input.Photo, ct);
-        var status = detection.Value.Decide(confidence);
+        // 2. Decizia automată după scorul detectorului (pragurile din configurare). Fără scor (ml-service oprit,
+        //    prea lent sau cu eroare): raportul merge la moderator, iar motivul se scrie în istoric.
+        var result = await detector.ScoreAsync(input.Photo, ct);
+        var status = detection.Value.Decide(result.Score);
+        var note = result.Problem is null ? null : $"{result.Problem} Raportul a fost trimis la moderator fără scor.";
 
         // 3. Adresa, o singură dată, la creare (null dacă geocodarea n-a reușit: raportul se creează oricum).
         var address = await geocoder.ReverseAsync(point.Lat, point.Lng, ct);
@@ -40,7 +42,7 @@ public sealed class ReportService(
         try
         {
             var report = Report.Create(viewer.UserId, point.Lat, point.Lng, description, photoUrl,
-                confidence, status, address, time.UtcNowToTheMillisecond());
+                result.Score, status, address, time.UtcNowToTheMillisecond(), note);
             db.Reports.Add(report);
             await db.SaveChangesAsync(ct);
             return ReportMapping.ToDto(report, confirmations: 0, confirmedByMe: false, viewer);
